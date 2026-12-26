@@ -1,0 +1,19 @@
+.cifra {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+body {
+  background: light-dark(#f3f6f6, #101617);
+}
+
+
+/* El gris atenuado por defecto no llega a 4,5:1. */
+:root[data-mantine-color-scheme="light"] {
+  --mantine-color-dimmed: #5b6669;
+  --texto-positivo: var(--mantine-color-petroleo-9);
+}
+
+:root[data-mantine-color-scheme="dark"] {
+  --texto-positivo: var(--mantine-color-petroleo-3);
+}

@@ -1,0 +1,18 @@
+# Postgres para desarrollo. Solo escucha en esta máquina.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: finanzas
+      POSTGRES_PASSWORD: finanzas
+      POSTGRES_DB: finanzas
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U finanzas"]
+      interval: 2s
+      retries: 15
+volumes:
+  db:
