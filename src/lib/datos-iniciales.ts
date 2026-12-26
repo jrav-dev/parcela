@@ -11,23 +11,23 @@ import {
 } from "@/db/schema";
 import { hoy as hoyEnEspana, sumarMeses } from "./fechas";
 
-const CATEGORIAS: { nombre: string; grupo: GrupoCategoria; extraordinaria?: boolean }[] = [
-  { nombre: "Nómina", grupo: "ingreso" },
-  { nombre: "Intereses", grupo: "ingreso" },
-  { nombre: "Extraordinario", grupo: "ingreso", extraordinaria: true },
-  { nombre: "Otros", grupo: "ingreso" },
-  { nombre: "Alquiler", grupo: "gasto_fijo" },
-  { nombre: "Suministros", grupo: "gasto_fijo" },
-  { nombre: "Suscripciones", grupo: "gasto_fijo" },
-  { nombre: "Transporte", grupo: "gasto_fijo" },
-  { nombre: "Supermercado", grupo: "gasto_variable" },
-  { nombre: "Restaurantes", grupo: "gasto_variable" },
-  { nombre: "Ocio", grupo: "gasto_variable" },
-  { nombre: "Ropa", grupo: "gasto_variable" },
-  { nombre: "Salud", grupo: "gasto_variable" },
-  { nombre: "Viajes", grupo: "gasto_variable" },
-  { nombre: "Hogar", grupo: "gasto_variable" },
-  { nombre: "Otros", grupo: "gasto_variable" },
+const CATEGORIAS: { nombre: string; grupo: GrupoCategoria; icono: string; extraordinaria?: boolean }[] = [
+  { nombre: "Nómina", grupo: "ingreso", icono: "nomina" },
+  { nombre: "Intereses", grupo: "ingreso", icono: "intereses" },
+  { nombre: "Extraordinario", grupo: "ingreso", icono: "extra", extraordinaria: true },
+  { nombre: "Otros", grupo: "ingreso", icono: "otros" },
+  { nombre: "Alquiler", grupo: "gasto_fijo", icono: "casa" },
+  { nombre: "Suministros", grupo: "gasto_fijo", icono: "luz" },
+  { nombre: "Suscripciones", grupo: "gasto_fijo", icono: "suscripcion" },
+  { nombre: "Transporte", grupo: "gasto_fijo", icono: "transporte" },
+  { nombre: "Supermercado", grupo: "gasto_variable", icono: "super" },
+  { nombre: "Restaurantes", grupo: "gasto_variable", icono: "restaurante" },
+  { nombre: "Ocio", grupo: "gasto_variable", icono: "ocio" },
+  { nombre: "Ropa", grupo: "gasto_variable", icono: "ropa" },
+  { nombre: "Salud", grupo: "gasto_variable", icono: "salud" },
+  { nombre: "Viajes", grupo: "gasto_variable", icono: "viaje" },
+  { nombre: "Hogar", grupo: "gasto_variable", icono: "hogar" },
+  { nombre: "Otros", grupo: "gasto_variable", icono: "otros" },
 ];
 
 const clave = (nombre: string, grupo: string) => `${grupo}/${nombre}`;

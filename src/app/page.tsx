@@ -1,47 +1,42 @@
-import { Card, Container, Grid, GridCol, Group, Stack, Text, Title } from "@mantine/core";
+import { Container, Stack, Text, Title } from "@mantine/core";
 import { redirect } from "next/navigation";
+import { Banda } from "@/components/banda";
 import { Entrar } from "@/components/entrar";
-import { Reparto } from "@/components/reparto";
 import { hayGitHub } from "@/lib/auth";
-import { formatEuros } from "@/lib/dinero";
 import { getUsuario } from "@/lib/sesion";
 
 const EJEMPLO = [
-  { nombre: "Colchón", saldoCent: 420000, objetivoCent: 600000 },
-  { nombre: "Viaje a Lisboa", saldoCent: 81400, objetivoCent: 120000 },
-  { nombre: "Portátil nuevo", saldoCent: 96000, objetivoCent: 150000 },
+  { id: 1, nombre: "Día a día", saldoCent: 170000, apartados: [], libreCent: 170000 },
+  {
+    id: 2,
+    nombre: "Ahorro",
+    saldoCent: 730000,
+    libreCent: 130000,
+    apartados: [
+      { id: 1, nombre: "Colchón", saldoCent: 400000, color: 0 },
+      { id: 2, nombre: "Viaje", saldoCent: 95000, color: 1 },
+      { id: 3, nombre: "Portátil", saldoCent: 105000, color: 2 },
+    ],
+  },
 ];
-const LIBRE = 132600;
 
 export default async function Portada({ searchParams }: PageProps<"/">) {
   if (await getUsuario()) redirect("/panel");
   const { error } = await searchParams;
-  const total = EJEMPLO.reduce((s, p) => s + p.saldoCent, LIBRE);
 
   return (
-    <Container component="main" size="lg" py={{ base: 40, md: 96 }}>
-      <Grid gap={{ base: 40, md: 72 }} align="center">
-        <GridCol span={{ base: 12, md: 7 }}>
-          <Stack gap="xl">
-            <Title order={1} fz={{ base: 38, sm: 54 }} lh={1.05} textWrap="balance" style={{ letterSpacing: "-0.03em" }}>
-              Sabe para qué es cada euro que tienes ahorrado
-            </Title>
-            <Text size="lg" c="dimmed" maw={520}>
-              Apunta lo que entra y lo que sale, reparte tus ahorros en apartados y mira cada mes cuánto has guardado de verdad.
-            </Text>
-            <Entrar conGitHub={hayGitHub} rechazado={Boolean(error)} />
-          </Stack>
-        </GridCol>
-        <GridCol span={{ base: 12, md: 5 }}>
-          <Card padding="xl">
-            <Group justify="space-between" align="baseline" mb="lg">
-              <Text fw={600}>Cuenta de ahorro</Text>
-              <Text fz={26} fw={700} className="cifra">{formatEuros(total)}</Text>
-            </Group>
-            <Reparto partes={EJEMPLO} libreCent={LIBRE} />
-          </Card>
-        </GridCol>
-      </Grid>
+    <Container component="main" size="lg" px={{ base: "md", sm: 32 }} py={{ base: 48, md: 96 }}>
+      <Stack gap="xl" maw={760}>
+        <Title order={1} fz={{ base: 40, sm: 64 }} lh={1.02} textWrap="balance" style={{ letterSpacing: "-0.035em" }}>
+          Sabe para qué es cada euro que tienes ahorrado
+        </Title>
+        <Text fz="xl" c="dimmed" maw={560}>
+          Apunta lo que entra y lo que sale, reparte tus ahorros en apartados y mira cada mes cuánto has guardado.
+        </Text>
+        <Entrar conGitHub={hayGitHub} rechazado={Boolean(error)} />
+      </Stack>
+      <Text c="dimmed" mt={{ base: 56, md: 88 }} mb="md">Así se ve tu dinero, con datos de ejemplo</Text>
+      <Banda cuentas={EJEMPLO} leyenda="nombres" />
     </Container>
   );
 }

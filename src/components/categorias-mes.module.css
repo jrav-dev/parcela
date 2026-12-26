@@ -1,0 +1,37 @@
+.fila {
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 6px;
+}
+
+.pista {
+  grid-column: 2 / -1;
+  position: relative;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--neutro);
+}
+
+.valor {
+  display: flex;
+  height: 100%;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--barra-2);
+}
+
+/* Lo que pasa de la media de los meses anteriores. */
+.exceso {
+  margin-left: auto;
+  background: var(--marca);
+}
+
+.media {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  background: var(--marca);
+}

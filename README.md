@@ -4,7 +4,7 @@ App para llevar las cuentas personales: ingresos, gastos, traspasos entre cuenta
 
 Se puede probar sin registro. «Probar la demo» crea una copia privada con datos inventados que se borra a las 24 horas.
 
-> En desarrollo. Ya funcionan el acceso, la demo y el panel. Faltan la gestión de movimientos y apartados y la importación de datos.
+> En desarrollo. Ya funcionan el acceso, la demo, el panel y la consulta de movimientos y apartados. Falta poder crearlos y editarlos, e importar datos.
 
 ## Tecnología
 

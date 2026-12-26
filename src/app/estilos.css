@@ -1,19 +1,42 @@
-.cifra {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-body {
-  background: light-dark(#f3f6f6, #101617);
-}
-
-
-/* El gris atenuado por defecto no llega a 4,5:1. */
 :root[data-mantine-color-scheme="light"] {
+  --fondo: #f3f6f6;
+  --panel: #ffffff;
+  --neutro: #d5dfe0;
+  --neutro-texto: #1d2a2c;
+  --linea: #dde5e6;
+  --marca: #1d2a2c;
+  --barra-1: #47636a;
+  --barra-2: #8aa7ad;
+  --barra-3: #b9cacd;
+  /* El gris atenuado por defecto no llega a 4,5:1. */
   --mantine-color-dimmed: #5b6669;
   --texto-positivo: var(--mantine-color-petroleo-9);
 }
 
 :root[data-mantine-color-scheme="dark"] {
+  --fondo: #101617;
+  --panel: #1a2325;
+  --neutro: #334043;
+  --neutro-texto: #dce5e6;
+  --linea: #2a3638;
+  --marca: #dce5e6;
+  --barra-1: #a9c2c6;
+  --barra-2: #6c8a90;
+  --barra-3: #435a5f;
   --texto-positivo: var(--mantine-color-petroleo-3);
+}
+
+body {
+  background: var(--fondo);
+}
+
+.cifra {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }

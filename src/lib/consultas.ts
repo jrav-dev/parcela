@@ -1,7 +1,8 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, between, desc, eq, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { BaseDatos } from "@/db";
 import { apartados, categorias, cuentas, movimientos, reasignaciones } from "@/db/schema";
+import { sumarMeses } from "./fechas";
 
 // Regla de este módulo: toda consulta recibe el usuario y filtra por él.
 
@@ -105,7 +106,7 @@ export async function getApartados(db: BaseDatos, userId: string) {
     .map((cuenta) => {
       const suyos = lista
         .filter((a) => a.cuentaId === cuenta.id)
-        .map((a) => ({ id: a.id, nombre: a.nombre, objetivoCent: a.objetivoCent, saldoCent: total.get(a.id) ?? 0 }));
+        .map((a) => ({ id: a.id, nombre: a.nombre, objetivoCent: a.objetivoCent, color: lista.indexOf(a), saldoCent: total.get(a.id) ?? 0 }));
       return {
         cuenta,
         apartados: suyos,
@@ -115,24 +116,90 @@ export async function getApartados(db: BaseDatos, userId: string) {
     .filter((c) => c.apartados.length > 0);
 }
 
-export async function getUltimosMovimientos(db: BaseDatos, userId: string, limite = 8) {
+/** Movimientos del usuario, del más reciente al más antiguo. */
+export async function getMovimientos(
+  db: BaseDatos,
+  userId: string,
+  filtro: { periodo?: string; apartadoId?: number; limite?: number } = {},
+) {
   const destino = alias(cuentas, "destino");
-  return db
+  const consulta = db
     .select({
       id: movimientos.id,
       fecha: movimientos.fecha,
+      periodo: movimientos.periodo,
       tipo: movimientos.tipo,
       importeCent: movimientos.importeCent,
       descripcion: movimientos.descripcion,
       cuenta: cuentas.nombre,
       destino: destino.nombre,
       categoria: categorias.nombre,
+      icono: categorias.icono,
+      apartadoId: movimientos.apartadoId,
+      // Para un apartado, un traspaso suma o resta según la cuenta a la que llegue.
+      entraEnApartado: sql<boolean>`COALESCE(${movimientos.tipo} = 'ingreso' OR ${movimientos.cuentaDestinoId} = ${apartados.cuentaId}, false)`,
     })
     .from(movimientos)
     .innerJoin(cuentas, and(eq(cuentas.id, movimientos.cuentaId), eq(cuentas.userId, userId)))
     .leftJoin(destino, and(eq(destino.id, movimientos.cuentaDestinoId), eq(destino.userId, userId)))
     .leftJoin(categorias, and(eq(categorias.id, movimientos.categoriaId), eq(categorias.userId, userId)))
-    .where(eq(movimientos.userId, userId))
-    .orderBy(desc(movimientos.fecha), desc(movimientos.id))
-    .limit(limite);
+    .leftJoin(apartados, and(eq(apartados.id, movimientos.apartadoId), eq(apartados.userId, userId)))
+    .where(
+      and(
+        eq(movimientos.userId, userId),
+        filtro.periodo ? eq(movimientos.periodo, filtro.periodo) : undefined,
+        filtro.apartadoId ? eq(movimientos.apartadoId, filtro.apartadoId) : undefined,
+      ),
+    )
+    .orderBy(desc(movimientos.fecha), desc(movimientos.id));
+  return filtro.limite ? consulta.limit(filtro.limite) : consulta;
+}
+
+export type Movimiento = Awaited<ReturnType<typeof getMovimientos>>[number];
+
+const MESES_DE_MEDIA = 6;
+
+/** Gasto de un mes por categoría, junto a la media de los meses anteriores con datos (hasta 6). */
+export async function getGastosPorCategoria(db: BaseDatos, userId: string, periodo: string) {
+  const desde = sumarMeses(periodo, -MESES_DE_MEDIA);
+  const [filas, meses] = await Promise.all([
+    db
+      .select({
+        periodo: movimientos.periodo,
+        ajeno: sql<boolean>`${movimientos.tipo} = 'gasto_ajeno'`,
+        categoria: categorias.nombre,
+        icono: categorias.icono,
+        total: suma(sql`${movimientos.importeCent}`),
+      })
+      .from(movimientos)
+      .leftJoin(categorias, and(eq(categorias.id, movimientos.categoriaId), eq(categorias.userId, userId)))
+      .where(
+        and(
+          eq(movimientos.userId, userId),
+          between(movimientos.periodo, desde, periodo),
+          ne(movimientos.tipo, "ingreso"),
+          ne(movimientos.tipo, "traspaso"),
+        ),
+      )
+      .groupBy(movimientos.periodo, sql`2`, categorias.nombre, categorias.icono),
+    db
+      .selectDistinct({ periodo: movimientos.periodo })
+      .from(movimientos)
+      .where(and(eq(movimientos.userId, userId), between(movimientos.periodo, desde, sumarMeses(periodo, -1)))),
+  ]);
+  const grupos = new Map<string, { nombre: string; icono: string | null; actualCent: number; previoCent: number }>();
+  for (const f of filas) {
+    const nombre = f.ajeno ? "Gastos ajenos" : f.categoria ?? "Sin categoría";
+    const g = grupos.get(nombre) ?? { nombre, icono: f.ajeno ? "ajeno" : f.icono, actualCent: 0, previoCent: 0 };
+    if (f.periodo === periodo) g.actualCent += f.total;
+    else g.previoCent += f.total;
+    grupos.set(nombre, g);
+  }
+  return {
+    mesesDeMedia: meses.length,
+    categorias: [...grupos.values()]
+      .map(({ previoCent, ...g }) => ({ ...g, mediaCent: meses.length ? Math.round(previoCent / meses.length) : 0 }))
+      .filter((g) => g.actualCent > 0)
+      .sort((a, b) => b.actualCent - a.actualCent),
+  };
 }

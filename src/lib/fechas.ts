@@ -21,4 +21,14 @@ export const mesLargo = (periodo: string) => {
   const t = mesYAnio.format(new Date(`${periodo}-01`));
   return t[0].toUpperCase() + t.slice(1);
 };
+const diaCompleto = formato({ weekday: "long", day: "numeric", month: "long" });
+export const diaLargo = (fecha: string) => {
+  const t = diaCompleto.format(new Date(fecha));
+  return t[0].toUpperCase() + t.slice(1);
+};
 export const diaCorto = (fecha: string) => dia.format(new Date(fecha));
+
+/** El mes pedido en la URL si existe entre los disponibles; si no, el último. */
+export function elegirMes(pedido: string | string[] | undefined, disponibles: string[]) {
+  return typeof pedido === "string" && disponibles.includes(pedido) ? pedido : disponibles.at(-1);
+}

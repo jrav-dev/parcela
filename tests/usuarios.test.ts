@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { BaseDatos } from "@/db";
 import { categorias, cuentas, movimientos, user } from "@/db/schema";
-import { getApartados, getResumenMensual, getSaldos, getUltimosMovimientos } from "@/lib/consultas";
+import { getApartados, getGastosPorCategoria, getMovimientos, getResumenMensual, getSaldos } from "@/lib/consultas";
 import { crearDemo } from "@/lib/datos-iniciales";
 import { borrarDemosCaducadas, demoCaducada } from "@/lib/demos";
 import { emailPermitido } from "@/lib/permitidos";
@@ -22,7 +22,10 @@ describe("separación entre usuarios", () => {
     expect(await getSaldos(db, "vacia")).toEqual([]);
     expect(await getResumenMensual(db, "vacia")).toEqual([]);
     expect(await getApartados(db, "vacia")).toEqual([]);
-    expect(await getUltimosMovimientos(db, "vacia")).toEqual([]);
+    expect(await getMovimientos(db, "vacia")).toEqual([]);
+    expect(await getGastosPorCategoria(db, "vacia", "2026-12")).toEqual({ mesesDeMedia: 0, categorias: [] });
+    const [ahorro] = await getApartados(db, "ana");
+    expect(await getMovimientos(db, "vacia", { apartadoId: ahorro.apartados[0].id })).toEqual([]);
   });
 
   it("un movimiento de Ana no cambia nada de Blas", async () => {
@@ -71,9 +74,32 @@ describe("cuentas de la demo", () => {
   it("funciona en cualquier día del mes y no inventa movimientos futuros", async () => {
     for (const [id, dia] of [["d1", "2027-01-01"], ["d2", "2028-02-29"]]) {
       await crearDemo(db, await crearUsuario(db, id), dia);
-      const [ultimo] = await getUltimosMovimientos(db, id, 1);
+      const [ultimo] = await getMovimientos(db, id, { limite: 1 });
       expect(ultimo.fecha <= dia).toBe(true);
     }
+  });
+});
+
+describe("detalle por mes y por apartado", () => {
+  it("las categorías de un mes suman sus gastos", async () => {
+    const mes = (await getResumenMensual(db, "blas")).at(-2)!;
+    const { categorias: cats, mesesDeMedia } = await getGastosPorCategoria(db, "blas", mes.periodo);
+    expect(cats.reduce((s, c) => s + c.actualCent, 0)).toBe(mes.gastosCent);
+    expect(mesesDeMedia).toBe(6);
+    expect(cats.find((c) => c.nombre === "Alquiler")).toMatchObject({ actualCent: 64000, mediaCent: 64000 });
+  });
+
+  it("en el primer mes no hay media con la que comparar", async () => {
+    const [primero] = await getResumenMensual(db, "blas");
+    expect((await getGastosPorCategoria(db, "blas", primero.periodo)).mesesDeMedia).toBe(0);
+  });
+
+  it("los movimientos de un apartado cuadran con su saldo", async () => {
+    const [ahorro] = await getApartados(db, "blas");
+    const viaje = ahorro.apartados.find((a) => a.nombre === "Viaje a Lisboa")!;
+    const movs = await getMovimientos(db, "blas", { apartadoId: viaje.id });
+    expect(movs.some((m) => !m.entraEnApartado)).toBe(true);
+    expect(movs.reduce((s, m) => s + (m.entraEnApartado ? m.importeCent : -m.importeCent), 0)).toBe(viaje.saldoCent);
   });
 });
 
