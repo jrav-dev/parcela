@@ -25,7 +25,7 @@ export default async function Panel({ searchParams }: PageProps<"/panel">) {
   ]);
   const meses = resumen.map((r) => r.periodo);
   const periodo = elegirMes(pedido, meses);
-  if (!periodo) return <SinDatos />;
+  if (!periodo) return <SinDatos hayCuentas={saldos.length > 0} />;
 
   const mes = resumen.find((r) => r.periodo === periodo)!;
   const [gastos, ultimos] = await Promise.all([
@@ -33,7 +33,7 @@ export default async function Panel({ searchParams }: PageProps<"/panel">) {
     getMovimientos(db, id, { periodo, limite: 6 }),
   ]);
   const total = saldos.reduce((s, c) => s + c.saldoCent, 0);
-  const cuentas = saldos.map((c) => {
+  const cuentas = saldos.filter((c) => c.activa || c.saldoCent !== 0).map((c) => {
     const reparto = conApartados.find((a) => a.cuenta.id === c.id);
     return { ...c, apartados: reparto?.apartados ?? [], libreCent: reparto?.libreCent ?? c.saldoCent };
   });

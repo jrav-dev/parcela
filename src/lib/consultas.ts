@@ -10,30 +10,31 @@ const suma = (expr: ReturnType<typeof sql>) => sql<number>`COALESCE(SUM(${expr})
 
 /** Saldo = inicial + ingresos − gastos − traspasos que salen + traspasos que entran. */
 export async function getSaldos(db: BaseDatos, userId: string) {
-  const [lista, origen, destino] = await Promise.all([
-    db.select().from(cuentas).where(eq(cuentas.userId, userId)).orderBy(asc(cuentas.orden), asc(cuentas.id)),
-    db
-      .select({
-        id: movimientos.cuentaId,
-        total: suma(
-          sql`CASE WHEN ${movimientos.tipo} = 'ingreso' THEN ${movimientos.importeCent} ELSE -${movimientos.importeCent} END`,
-        ),
-      })
-      .from(movimientos)
-      .where(eq(movimientos.userId, userId))
-      .groupBy(movimientos.cuentaId),
-    db
-      .select({ id: movimientos.cuentaDestinoId, total: suma(sql`${movimientos.importeCent}`) })
-      .from(movimientos)
-      .where(and(eq(movimientos.userId, userId), eq(movimientos.tipo, "traspaso")))
-      .groupBy(movimientos.cuentaDestinoId),
-  ]);
+  // En serie: también se usa dentro de transacciones, que van por una sola conexión.
+  const lista = await db.select().from(cuentas).where(eq(cuentas.userId, userId)).orderBy(asc(cuentas.orden), asc(cuentas.id));
+  const origen = await db
+    .select({
+      id: movimientos.cuentaId,
+      total: suma(
+        sql`CASE WHEN ${movimientos.tipo} = 'ingreso' THEN ${movimientos.importeCent} ELSE -${movimientos.importeCent} END`,
+      ),
+    })
+    .from(movimientos)
+    .where(eq(movimientos.userId, userId))
+    .groupBy(movimientos.cuentaId);
+  const destino = await db
+    .select({ id: movimientos.cuentaDestinoId, total: suma(sql`${movimientos.importeCent}`) })
+    .from(movimientos)
+    .where(and(eq(movimientos.userId, userId), eq(movimientos.tipo, "traspaso")))
+    .groupBy(movimientos.cuentaDestinoId);
   const efecto = new Map<number | null, number>();
   for (const f of [...origen, ...destino]) efecto.set(f.id, (efecto.get(f.id) ?? 0) + f.total);
   return lista.map((c) => ({
     id: c.id,
     nombre: c.nombre,
     tipo: c.tipo,
+    saldoInicialCent: c.saldoInicialCent,
+    activa: c.activa,
     saldoCent: c.saldoInicialCent + (efecto.get(c.id) ?? 0),
   }));
 }
@@ -71,30 +72,28 @@ export async function getResumenMensual(db: BaseDatos, userId: string) {
   });
 }
 
-/** Lo reservado en cada apartado y, por cuenta, lo que queda libre. */
+/** Lo reservado en cada apartado y, por cuenta, lo que queda libre. Un cerrado solo sale si aún tiene dinero. */
 export async function getApartados(db: BaseDatos, userId: string) {
-  const [lista, movs, cambios, saldos] = await Promise.all([
-    db
-      .select()
-      .from(apartados)
-      .where(and(eq(apartados.userId, userId), eq(apartados.cerrado, false)))
-      .orderBy(asc(apartados.orden), asc(apartados.id)),
-    db
-      .select({
-        id: movimientos.apartadoId,
-        // Suma si el dinero entra en la cuenta del apartado y resta si sale de ella.
-        total: suma(sql`CASE
-          WHEN ${movimientos.tipo} = 'ingreso' THEN ${movimientos.importeCent}
-          WHEN ${movimientos.cuentaDestinoId} = ${apartados.cuentaId} THEN ${movimientos.importeCent}
-          ELSE -${movimientos.importeCent} END`),
-      })
-      .from(movimientos)
-      .innerJoin(apartados, and(eq(apartados.id, movimientos.apartadoId), eq(apartados.userId, userId)))
-      .where(eq(movimientos.userId, userId))
-      .groupBy(movimientos.apartadoId),
-    db.select().from(reasignaciones).where(eq(reasignaciones.userId, userId)),
-    getSaldos(db, userId),
-  ]);
+  const lista = await db
+    .select()
+    .from(apartados)
+    .where(eq(apartados.userId, userId))
+    .orderBy(asc(apartados.orden), asc(apartados.id));
+  const movs = await db
+    .select({
+      id: movimientos.apartadoId,
+      // Suma si el dinero entra en la cuenta del apartado y resta si sale de ella.
+      total: suma(sql`CASE
+        WHEN ${movimientos.tipo} = 'ingreso' THEN ${movimientos.importeCent}
+        WHEN ${movimientos.cuentaDestinoId} = ${apartados.cuentaId} THEN ${movimientos.importeCent}
+        ELSE -${movimientos.importeCent} END`),
+    })
+    .from(movimientos)
+    .innerJoin(apartados, and(eq(apartados.id, movimientos.apartadoId), eq(apartados.userId, userId)))
+    .where(eq(movimientos.userId, userId))
+    .groupBy(movimientos.apartadoId);
+  const cambios = await db.select().from(reasignaciones).where(eq(reasignaciones.userId, userId));
+  const saldos = await getSaldos(db, userId);
   const total = new Map<number, number>();
   const sumar = (id: number | null, cent: number) => id !== null && total.set(id, (total.get(id) ?? 0) + cent);
   for (const m of movs) sumar(m.id, m.total);
@@ -105,7 +104,7 @@ export async function getApartados(db: BaseDatos, userId: string) {
   return saldos
     .map((cuenta) => {
       const suyos = lista
-        .filter((a) => a.cuentaId === cuenta.id)
+        .filter((a) => a.cuentaId === cuenta.id && (!a.cerrado || total.get(a.id)))
         .map((a) => ({ id: a.id, nombre: a.nombre, objetivoCent: a.objetivoCent, color: lista.indexOf(a), saldoCent: total.get(a.id) ?? 0 }));
       return {
         cuenta,
@@ -277,3 +276,51 @@ export async function getOpciones(db: BaseDatos, userId: string) {
 }
 
 export type Opciones = Awaited<ReturnType<typeof getOpciones>>;
+
+/** Un apartado con todo su historial: movimientos y cambios de reparto. */
+export async function getApartado(db: BaseDatos, userId: string, id: number) {
+  const [lista, cambios, movs] = await Promise.all([
+    db
+      .select()
+      .from(apartados)
+      .where(eq(apartados.userId, userId))
+      .orderBy(asc(apartados.orden), asc(apartados.id)),
+    db
+      .select()
+      .from(reasignaciones)
+      .where(and(eq(reasignaciones.userId, userId), or(eq(reasignaciones.origenId, id), eq(reasignaciones.destinoId, id))))
+      .orderBy(desc(reasignaciones.id)),
+    getMovimientos(db, userId, { apartadoId: id }),
+  ]);
+  const apartado = lista.find((a) => a.id === id);
+  if (!apartado) return undefined;
+  const nombre = (otro: number | null) => lista.find((a) => a.id === otro)?.nombre ?? "Libre";
+  const historial = [
+    ...movs.map((m) => ({ clase: "movimiento" as const, fecha: m.fecha, cent: m.entraEnApartado ? m.importeCent : -m.importeCent, m })),
+    ...cambios.map((c) => {
+      const entra = c.destinoId === id;
+      return {
+        clase: "cambio" as const,
+        fecha: c.fecha,
+        cent: entra ? c.importeCent : -c.importeCent,
+        id: c.id,
+        otro: nombre(entra ? c.origenId : c.destinoId),
+      };
+    }),
+  ].sort((a, b) => b.fecha.localeCompare(a.fecha));
+  return {
+    ...apartado,
+    color: lista.indexOf(apartado),
+    saldoCent: historial.reduce((s, h) => s + h.cent, 0),
+    historial,
+  };
+}
+
+export async function getApartadosCerrados(db: BaseDatos, userId: string) {
+  return db
+    .select({ id: apartados.id, nombre: apartados.nombre, cuenta: cuentas.nombre })
+    .from(apartados)
+    .innerJoin(cuentas, and(eq(cuentas.id, apartados.cuentaId), eq(cuentas.userId, userId)))
+    .where(and(eq(apartados.userId, userId), eq(apartados.cerrado, true)))
+    .orderBy(asc(apartados.orden), asc(apartados.id));
+}

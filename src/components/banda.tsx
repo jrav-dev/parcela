@@ -46,7 +46,7 @@ export function Banda({ cuentas, leyenda }: { cuentas: CuentaBanda[]; leyenda: "
                 title: `${a.nombre}: ${formatEuros(a.saldoCent)}`,
               };
               return enlaces ? (
-                <Link key={a.id} href={`/apartados#apartado-${a.id}`} tabIndex={-1} aria-hidden {...props}>
+                <Link key={a.id} href={`/apartados/${a.id}`} tabIndex={-1} aria-hidden {...props}>
                   <Interior nombre={a.nombre} cent={a.saldoCent} />
                 </Link>
               ) : (
@@ -71,7 +71,7 @@ export function Banda({ cuentas, leyenda }: { cuentas: CuentaBanda[]; leyenda: "
                   return (
                     <li key={a.id}>
                       {enlaces ? (
-                        <Link href={`/apartados#apartado-${a.id}`} className={clases.entrada}>{entrada}</Link>
+                        <Link href={`/apartados/${a.id}`} className={clases.entrada}>{entrada}</Link>
                       ) : (
                         <span className={clases.entrada}>{entrada}</span>
                       )}

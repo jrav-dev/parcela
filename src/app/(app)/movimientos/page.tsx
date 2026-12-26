@@ -21,7 +21,7 @@ export default async function Movimientos({ searchParams }: PageProps<"/movimien
   const [sp, resumen, opciones] = await Promise.all([searchParams, getResumenMensual(db, id), getOpciones(db, id)]);
   const meses = resumen.map((r) => r.periodo);
   const periodo = elegirMes(sp.mes, meses);
-  if (!periodo) return <SinDatos />;
+  if (!periodo) return <SinDatos hayCuentas={opciones.cuentas.length > 0} />;
 
   const { filtro, todosLosMeses, filtrando } = leerFiltros(sp);
   const encontrados = await getMovimientos(db, id, {
