@@ -40,3 +40,26 @@ body {
   margin: 0;
   padding: 0;
 }
+
+.fila {
+  display: block;
+  padding: 10px 20px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.fila:hover {
+  background: color-mix(in srgb, var(--neutro) 25%, transparent);
+}
+
+.fila:focus-visible {
+  outline: 3px solid var(--mantine-primary-color-filled);
+  outline-offset: -3px;
+}
+
+/* Fuera de una tarjeta, la fila se alinea con el texto que la rodea. */
+.suelta .fila {
+  margin-inline: -12px;
+  padding-inline: 12px;
+  border-radius: 8px;
+}

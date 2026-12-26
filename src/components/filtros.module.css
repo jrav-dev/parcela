@@ -1,0 +1,6 @@
+/* En el móvil los filtros se abren con su botón; en pantallas anchas se ven siempre. */
+@media (max-width: 35.99em) {
+  .recogidos {
+    display: none;
+  }
+}

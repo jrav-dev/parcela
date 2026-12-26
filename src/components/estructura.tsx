@@ -1,7 +1,7 @@
 "use client";
 
-import { AppShell, Avatar, Container, Group, Menu, Stack, Text, UnstyledButton, useComputedColorScheme, useMantineColorScheme } from "@mantine/core";
-import { IconLayoutDashboard, IconList, IconLogout, IconMoon, IconPigMoney, IconSelector, IconSun } from "@tabler/icons-react";
+import { AppShell, Avatar, Button, Container, Group, Menu, Stack, Text, UnstyledButton, useComputedColorScheme, useMantineColorScheme } from "@mantine/core";
+import { IconLayoutDashboard, IconList, IconLogout, IconMoon, IconPigMoney, IconPlus, IconSelector, IconSun } from "@tabler/icons-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -18,7 +18,8 @@ type Props = { nombre: string; imagen: string | null; avisoDemo: string | null; 
 
 export function Estructura({ nombre, imagen, avisoDemo, children }: Props) {
   const ruta = usePathname();
-  const actual = (href: string) => (ruta === href || ruta.startsWith(`${href}/`) ? ("page" as const) : undefined);
+  const actual = (href: string) =>
+    ruta !== "/movimientos/nuevo" && (ruta === href || ruta.startsWith(`${href}/`)) ? ("page" as const) : undefined;
 
   return (
     <AppShell
@@ -30,6 +31,9 @@ export function Estructura({ nombre, imagen, avisoDemo, children }: Props) {
         <Text component={Link} href="/panel" fw={700} fz="xl" c="inherit" td="none" px={12} pt={4} pb="lg">
           Finanzas
         </Text>
+        <Button component={Link} href="/movimientos/nuevo" size="md" mb="lg" leftSection={<IconPlus size={18} aria-hidden />}>
+          Apuntar
+        </Button>
         <Stack component="nav" aria-label="Secciones" gap={4} flex={1}>
           {SECCIONES.map(({ href, nombre: seccion, Icono }) => (
             <Link key={href} href={href} className={clases.enlace} aria-current={actual(href)}>
@@ -63,6 +67,10 @@ export function Estructura({ nombre, imagen, avisoDemo, children }: Props) {
             {seccion}
           </Link>
         ))}
+        <Link href="/movimientos/nuevo" className={clases.apuntar}>
+          <IconPlus size={24} aria-hidden />
+          Apuntar
+        </Link>
       </AppShell.Footer>
     </AppShell>
   );

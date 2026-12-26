@@ -69,7 +69,7 @@ export default async function Panel({ searchParams }: PageProps<"/panel">) {
               <Title order={3} fz="lg">Últimos movimientos</Title>
               <Enlace href={`/movimientos?mes=${periodo}`} size="sm">Ver todos</Enlace>
             </Group>
-            <Card py="xs">
+            <Card p={0}>
               <ul className="lista">
                 {ultimos.map((m, i) => (
                   <li key={m.id}>

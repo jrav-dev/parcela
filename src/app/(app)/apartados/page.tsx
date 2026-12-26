@@ -57,7 +57,7 @@ export default async function Apartados() {
                     </>
                   )}
                   <Divider mt="md" color="var(--linea)" />
-                  <ul className="lista">
+                  <ul className="lista suelta">
                     {movimientos.get(a.id)!.map((m) => (
                       <li key={m.id}><FilaMovimiento m={m} conFecha enApartado /></li>
                     ))}

@@ -32,3 +32,10 @@ export const diaCorto = (fecha: string) => dia.format(new Date(fecha));
 export function elegirMes(pedido: string | string[] | undefined, disponibles: string[]) {
   return typeof pedido === "string" && disponibles.includes(pedido) ? pedido : disponibles.at(-1);
 }
+
+/** "YYYY-MM-DD" de un día que existe (el 30 de febrero no) y de este siglo. */
+export function esFecha(texto: string) {
+  if (!/^20\d{2}-\d{2}-\d{2}$/.test(texto)) return false;
+  const d = new Date(`${texto}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === texto;
+}

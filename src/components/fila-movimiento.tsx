@@ -1,4 +1,5 @@
 import { Group, Text } from "@mantine/core";
+import Link from "next/link";
 import type { Movimiento } from "@/lib/consultas";
 import { formatConSigno, formatEuros } from "@/lib/dinero";
 import { diaCorto, mesLargo } from "@/lib/fechas";
@@ -18,15 +19,17 @@ export function FilaMovimiento({ m, conFecha, enApartado }: { m: Movimiento; con
   const suma = enApartado ? m.entraEnApartado : m.tipo === "ingreso";
   const neutro = traspaso && !enApartado;
   return (
-    <Group wrap="nowrap" gap="md" py={10} mih={60}>
-      <IconoCategoria icono={traspaso ? "traspaso" : m.tipo === "gasto_ajeno" ? "ajeno" : m.icono} />
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <Text truncate>{titulo}</Text>
-        <Text size="sm" c="dimmed" truncate>{detalle[0]?.toUpperCase() + detalle.slice(1)}</Text>
-      </div>
-      <Text fw={600} className="cifra" c={neutro ? "dimmed" : suma ? "var(--texto-positivo)" : undefined}>
-        {neutro ? formatEuros(m.importeCent) : formatConSigno(suma ? m.importeCent : -m.importeCent)}
-      </Text>
-    </Group>
+    <Link href={`/movimientos/${m.id}`} className="fila">
+      <Group wrap="nowrap" gap="md" mih={40}>
+        <IconoCategoria icono={traspaso ? "traspaso" : m.tipo === "gasto_ajeno" ? "ajeno" : m.icono} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <Text truncate>{titulo}</Text>
+          <Text size="sm" c="dimmed" truncate>{detalle[0]?.toUpperCase() + detalle.slice(1)}</Text>
+        </div>
+        <Text fw={600} className="cifra" c={neutro ? "dimmed" : suma ? "var(--texto-positivo)" : undefined}>
+          {neutro ? formatEuros(m.importeCent) : formatConSigno(suma ? m.importeCent : -m.importeCent)}
+        </Text>
+      </Group>
+    </Link>
   );
 }

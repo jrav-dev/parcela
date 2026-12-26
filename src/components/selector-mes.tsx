@@ -3,16 +3,24 @@
 import { ActionIcon, Group, Title } from "@mantine/core";
 import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { mesLargo } from "@/lib/fechas";
 
 /** Título del mes con flechas a los meses vecinos que tengan datos. */
 export function SelectorMes({ mes, meses, ruta, orden }: { mes: string; meses: string[]; ruta: string; orden: 1 | 2 }) {
+  const sp = useSearchParams();
   const i = meses.indexOf(mes);
+  // Cambiar de mes conserva los filtros que haya puestos.
+  const enlace = (destino: string) => {
+    const p = new URLSearchParams(sp);
+    p.set("mes", destino);
+    return `${ruta}?${p}`;
+  };
   const flecha = (destino: string | undefined, nombre: string, icono: React.ReactNode) =>
     destino ? (
       <ActionIcon
         component={Link}
-        href={`${ruta}?mes=${destino}`}
+        href={enlace(destino)}
         scroll={false}
         variant="default"
         size={44}

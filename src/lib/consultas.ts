@@ -1,4 +1,4 @@
-import { and, asc, between, desc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, between, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { BaseDatos } from "@/db";
 import { apartados, categorias, cuentas, movimientos, reasignaciones } from "@/db/schema";
@@ -116,11 +116,28 @@ export async function getApartados(db: BaseDatos, userId: string) {
     .filter((c) => c.apartados.length > 0);
 }
 
+export type FiltroMovimientos = {
+  periodo?: string;
+  apartadoId?: number;
+  cuentaId?: number;
+  categoriaId?: number | "ninguna";
+  clase?: "gasto" | "ingreso" | "traspaso";
+  texto?: string;
+  limite?: number;
+};
+
+const GASTOS = ["gasto_fijo", "gasto_variable", "gasto_ajeno"] as const;
+
+// Búsqueda sin distinguir mayúsculas ni acentos.
+const llano = (expr: unknown) => sql`translate(lower(${expr}), 'áàéèíìóòúùüñç', 'aaeeiioouuunc')`;
+const contiene = (columna: unknown, texto: string) =>
+  sql`${llano(columna)} LIKE ${llano(sql`${`%${texto.replace(/[\\%_]/g, "\\$&")}%`}::text`)}`;
+
 /** Movimientos del usuario, del más reciente al más antiguo. */
 export async function getMovimientos(
   db: BaseDatos,
   userId: string,
-  filtro: { periodo?: string; apartadoId?: number; limite?: number } = {},
+  filtro: FiltroMovimientos = {},
 ) {
   const destino = alias(cuentas, "destino");
   const consulta = db
@@ -131,6 +148,7 @@ export async function getMovimientos(
       tipo: movimientos.tipo,
       importeCent: movimientos.importeCent,
       descripcion: movimientos.descripcion,
+      cuentaId: movimientos.cuentaId,
       cuenta: cuentas.nombre,
       destino: destino.nombre,
       categoria: categorias.nombre,
@@ -149,6 +167,26 @@ export async function getMovimientos(
         eq(movimientos.userId, userId),
         filtro.periodo ? eq(movimientos.periodo, filtro.periodo) : undefined,
         filtro.apartadoId ? eq(movimientos.apartadoId, filtro.apartadoId) : undefined,
+        filtro.cuentaId
+          ? or(eq(movimientos.cuentaId, filtro.cuentaId), eq(movimientos.cuentaDestinoId, filtro.cuentaId))
+          : undefined,
+        filtro.categoriaId === "ninguna"
+          ? and(isNull(movimientos.categoriaId), inArray(movimientos.tipo, ["ingreso", "gasto_fijo", "gasto_variable"]))
+          : filtro.categoriaId
+            ? eq(movimientos.categoriaId, filtro.categoriaId)
+            : undefined,
+        filtro.clase === "gasto"
+          ? inArray(movimientos.tipo, [...GASTOS])
+          : filtro.clase
+            ? eq(movimientos.tipo, filtro.clase)
+            : undefined,
+        filtro.texto
+          ? or(
+              contiene(movimientos.descripcion, filtro.texto),
+              contiene(categorias.nombre, filtro.texto),
+              contiene(cuentas.nombre, filtro.texto),
+            )
+          : undefined,
       ),
     )
     .orderBy(desc(movimientos.fecha), desc(movimientos.id));
@@ -203,3 +241,39 @@ export async function getGastosPorCategoria(db: BaseDatos, userId: string, perio
       .sort((a, b) => b.actualCent - a.actualCent),
   };
 }
+
+/** Un movimiento tal como está guardado, para editarlo. */
+export async function getMovimiento(db: BaseDatos, userId: string, id: number) {
+  const [m] = await db.select().from(movimientos).where(and(eq(movimientos.userId, userId), eq(movimientos.id, id)));
+  return m;
+}
+
+/** Lo que se puede elegir en el formulario y en los filtros. */
+export async function getOpciones(db: BaseDatos, userId: string) {
+  const [listaCuentas, listaCategorias, listaApartados] = await Promise.all([
+    db
+      .select({ id: cuentas.id, nombre: cuentas.nombre, activa: cuentas.activa })
+      .from(cuentas)
+      .where(eq(cuentas.userId, userId))
+      .orderBy(asc(cuentas.orden), asc(cuentas.id)),
+    db
+      .select({ id: categorias.id, nombre: categorias.nombre, grupo: categorias.grupo, icono: categorias.icono })
+      .from(categorias)
+      .where(eq(categorias.userId, userId))
+      .orderBy(asc(categorias.orden), asc(categorias.id)),
+    db
+      .select({
+        id: apartados.id,
+        nombre: apartados.nombre,
+        cuentaId: apartados.cuentaId,
+        recibeIntereses: apartados.recibeIntereses,
+        cerrado: apartados.cerrado,
+      })
+      .from(apartados)
+      .where(eq(apartados.userId, userId))
+      .orderBy(asc(apartados.orden), asc(apartados.id)),
+  ]);
+  return { cuentas: listaCuentas, categorias: listaCategorias, apartados: listaApartados };
+}
+
+export type Opciones = Awaited<ReturnType<typeof getOpciones>>;
