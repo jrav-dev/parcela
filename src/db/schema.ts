@@ -9,6 +9,7 @@ import {
   integer,
   pgEnum,
   pgTable,
+  primaryKey,
   serial,
   text,
   timestamp,
@@ -250,5 +251,68 @@ export const reasignaciones = pgTable(
     }),
     check("reasignacion_positiva", sql`${t.importeCent} > 0`),
     check("reasignacion_distinta", sql`${t.origenId} IS DISTINCT FROM ${t.destinoId}`),
+  ],
+);
+
+export const frecuencia = pgEnum("frecuencia", ["mensual", "anual"]);
+
+/** Un movimiento que se repite. Cada vez que toca, se apunta solo o se pregunta. */
+export const repetidos = pgTable(
+  "repetidos",
+  {
+    id: serial("id").primaryKey(),
+    userId: usuarioId(),
+    tipo: tipoMovimiento("tipo").notNull(),
+    cuentaId: integer("cuenta_id").notNull(),
+    cuentaDestinoId: integer("cuenta_destino_id"),
+    categoriaId: integer("categoria_id"),
+    apartadoId: integer("apartado_id"),
+    importeCent: integer("importe_cent").notNull(),
+    descripcion: text("descripcion"),
+    frecuencia: frecuencia("frecuencia").notNull(),
+    // Día del mes. En los meses más cortos se usa el último.
+    dia: integer("dia").notNull(),
+    // Primer mes en el que toca. En los anuales marca también el mes del año.
+    desde: text("desde").notNull(),
+    // La nómina que llega el 30 puede contar en el mes siguiente.
+    cuentaMesSiguiente: boolean("cuenta_mes_siguiente").notNull().default(false),
+    automatico: boolean("automatico").notNull().default(false),
+    pausado: boolean("pausado").notNull().default(false),
+    createdAt: creado(),
+  },
+  (t) => [
+    unique("repetidos_user_id_id").on(t.userId, t.id),
+    foreignKey({ name: "repetidos_cuenta_fk", columns: [t.userId, t.cuentaId], foreignColumns: [cuentas.userId, cuentas.id] }),
+    foreignKey({ name: "repetidos_destino_fk", columns: [t.userId, t.cuentaDestinoId], foreignColumns: [cuentas.userId, cuentas.id] }),
+    foreignKey({ name: "repetidos_categoria_fk", columns: [t.userId, t.categoriaId], foreignColumns: [categorias.userId, categorias.id] }),
+    foreignKey({ name: "repetidos_apartado_fk", columns: [t.userId, t.apartadoId], foreignColumns: [apartados.userId, apartados.id] }),
+    check("repetido_importe_positivo", sql`${t.importeCent} > 0`),
+    check("repetido_dia_valido", sql`${t.dia} BETWEEN 1 AND 31`),
+    check("repetido_desde_valido", sql`${t.desde} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+    check("repetido_traspaso_con_destino", sql`(${t.tipo} = 'traspaso') = (${t.cuentaDestinoId} IS NOT NULL)`),
+    check("repetido_traspaso_entre_distintas", sql`${t.cuentaDestinoId} IS DISTINCT FROM ${t.cuentaId}`),
+  ],
+);
+
+/**
+ * Meses ya resueltos de cada repetido: apuntados u omitidos. La clave primaria impide
+ * apuntar dos veces el mismo mes, y como no depende del movimiento, borrarlo no lo revive.
+ */
+export const repeticiones = pgTable(
+  "repeticiones",
+  {
+    userId: usuarioId(),
+    repetidoId: integer("repetido_id").notNull(),
+    mes: text("mes").notNull(),
+    omitida: boolean("omitida").notNull().default(false),
+  },
+  (t) => [
+    primaryKey({ name: "repeticiones_pk", columns: [t.repetidoId, t.mes] }),
+    index("repeticiones_user_idx").on(t.userId),
+    foreignKey({
+      name: "repeticiones_repetido_fk",
+      columns: [t.userId, t.repetidoId],
+      foreignColumns: [repetidos.userId, repetidos.id],
+    }).onDelete("cascade"),
   ],
 );

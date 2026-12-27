@@ -11,16 +11,22 @@ const MAX_IMPORTE_CENT = 1_000_000_000; // 10 millones de euros
 
 const id = z.number().int().positive();
 
-const esquema = z.object({
+/** Lo que comparten un movimiento y uno que se repite. */
+export const camposComunes = {
   tipo: z.enum(tipoMovimiento.enumValues, "Elige un tipo"),
   importe: z.string().max(30, "Importe no válido"),
-  fecha: z.string().refine(esFecha, "Elige una fecha"),
-  periodo: z.string().refine((p) => esFecha(`${p}-01`), "Elige un mes"),
   cuentaId: z.number("Elige una cuenta").int().positive(),
   cuentaDestinoId: id.nullable(),
   categoriaId: id.nullable(),
   apartadoId: id.nullable(),
   descripcion: z.string().trim().max(120, "Máximo 120 caracteres"),
+};
+const comunes = z.object(camposComunes);
+
+const esquema = z.object({
+  ...camposComunes,
+  fecha: z.string().refine(esFecha, "Elige una fecha"),
+  periodo: z.string().refine((p) => esFecha(`${p}-01`), "Elige un mes"),
 });
 
 export type DatosMovimiento = z.input<typeof esquema>;
@@ -28,6 +34,65 @@ export type Errores = Partial<Record<keyof DatosMovimiento | "general", string>>
 export type Resultado = { ok: true; id: number; periodo: string } | { ok: false; errores: Errores };
 
 const fallo = (errores: Errores): Resultado => ({ ok: false, errores });
+
+/** Importe obligatorio y positivo, o el motivo por el que no vale. */
+export function leerImporte(texto: string): number | string {
+  const cent = parseImporte(texto);
+  if (cent === null) return texto.trim() ? "Escríbelo así: 12,50" : "Escribe un importe";
+  if (cent === 0) return "Tiene que ser mayor que cero";
+  return cent > MAX_IMPORTE_CENT ? "Es demasiado alto" : cent;
+}
+
+/** Comprueba el importe y que cuentas, categoría y apartado sean del usuario y encajen con el tipo. */
+export async function comprobarRelaciones(db: BaseDatos, userId: string, datos: z.output<typeof comunes>) {
+  const errores = (e: Errores) => ({ errores: e });
+  const importeCent = leerImporte(datos.importe);
+  if (typeof importeCent === "string") return errores({ importe: importeCent });
+  const d = datos;
+  const traspaso = d.tipo === "traspaso";
+  const cuentaDestinoId = traspaso ? d.cuentaDestinoId : null;
+  const categoriaId = traspaso || d.tipo === "gasto_ajeno" ? null : d.categoriaId;
+  if (traspaso && !cuentaDestinoId) return errores({ cuentaDestinoId: "Elige a qué cuenta va" });
+  if (traspaso && cuentaDestinoId === d.cuentaId) return errores({ cuentaDestinoId: "Elige una cuenta distinta" });
+
+  const idsCuenta = [d.cuentaId, ...(cuentaDestinoId ? [cuentaDestinoId] : [])];
+  const suyas = await db
+    .select({ id: cuentas.id })
+    .from(cuentas)
+    .where(and(eq(cuentas.userId, userId), inArray(cuentas.id, idsCuenta)));
+  if (!suyas.some((c) => c.id === d.cuentaId)) return errores({ cuentaId: "Esa cuenta no existe" });
+  if (suyas.length !== idsCuenta.length) return errores({ cuentaDestinoId: "Esa cuenta no existe" });
+
+  if (categoriaId) {
+    const [categoria] = await db
+      .select({ grupo: categorias.grupo })
+      .from(categorias)
+      .where(and(eq(categorias.userId, userId), eq(categorias.id, categoriaId)));
+    if (!categoria) return errores({ categoriaId: "Esa categoría no existe" });
+    if ((categoria.grupo === "ingreso") !== (d.tipo === "ingreso")) {
+      return errores({ categoriaId: d.tipo === "ingreso" ? "Elige una categoría de ingreso" : "Elige una categoría de gasto" });
+    }
+  }
+
+  if (d.apartadoId) {
+    const [apartado] = await db
+      .select({ cuentaId: apartados.cuentaId })
+      .from(apartados)
+      .where(and(eq(apartados.userId, userId), eq(apartados.id, d.apartadoId)));
+    if (!apartado || !idsCuenta.includes(apartado.cuentaId)) return errores({ apartadoId: "Ese apartado no es de esta cuenta" });
+  }
+  return {
+    valores: {
+      tipo: d.tipo,
+      cuentaId: d.cuentaId,
+      cuentaDestinoId,
+      categoriaId,
+      apartadoId: d.apartadoId,
+      importeCent,
+      descripcion: d.descripcion || null,
+    },
+  };
+}
 
 /** Crea (id null) o modifica un movimiento del usuario. Los datos vienen del navegador: no se da nada por bueno. */
 export async function guardarMovimiento(
@@ -43,47 +108,10 @@ export async function guardarMovimiento(
     for (const { path, message } of r.error.issues) errores[(path[0] as keyof Errores) ?? "general"] ??= message;
     return fallo(errores);
   }
-  const { importe, descripcion, ...d } = r.data;
-
-  const importeCent = parseImporte(importe);
-  if (importeCent === null) return fallo({ importe: importe.trim() ? "Escríbelo así: 12,50" : "Escribe un importe" });
-  if (importeCent === 0) return fallo({ importe: "Tiene que ser mayor que cero" });
-  if (importeCent > MAX_IMPORTE_CENT) return fallo({ importe: "Es demasiado alto" });
-
-  const traspaso = d.tipo === "traspaso";
-  const cuentaDestinoId = traspaso ? d.cuentaDestinoId : null;
-  const categoriaId = traspaso || d.tipo === "gasto_ajeno" ? null : d.categoriaId;
-  if (traspaso && !cuentaDestinoId) return fallo({ cuentaDestinoId: "Elige a qué cuenta va" });
-  if (traspaso && cuentaDestinoId === d.cuentaId) return fallo({ cuentaDestinoId: "Elige una cuenta distinta" });
-
-  const idsCuenta = [d.cuentaId, ...(cuentaDestinoId ? [cuentaDestinoId] : [])];
-  const suyas = await db
-    .select({ id: cuentas.id })
-    .from(cuentas)
-    .where(and(eq(cuentas.userId, userId), inArray(cuentas.id, idsCuenta)));
-  if (!suyas.some((c) => c.id === d.cuentaId)) return fallo({ cuentaId: "Esa cuenta no existe" });
-  if (suyas.length !== idsCuenta.length) return fallo({ cuentaDestinoId: "Esa cuenta no existe" });
-
-  if (categoriaId) {
-    const [categoria] = await db
-      .select({ grupo: categorias.grupo })
-      .from(categorias)
-      .where(and(eq(categorias.userId, userId), eq(categorias.id, categoriaId)));
-    if (!categoria) return fallo({ categoriaId: "Esa categoría no existe" });
-    if ((categoria.grupo === "ingreso") !== (d.tipo === "ingreso")) {
-      return fallo({ categoriaId: d.tipo === "ingreso" ? "Elige una categoría de ingreso" : "Elige una categoría de gasto" });
-    }
-  }
-
-  if (d.apartadoId) {
-    const [apartado] = await db
-      .select({ cuentaId: apartados.cuentaId })
-      .from(apartados)
-      .where(and(eq(apartados.userId, userId), eq(apartados.id, d.apartadoId)));
-    if (!apartado || !idsCuenta.includes(apartado.cuentaId)) return fallo({ apartadoId: "Ese apartado no es de esta cuenta" });
-  }
-
-  const valores = { ...d, cuentaDestinoId, categoriaId, importeCent, descripcion: descripcion || null };
+  const v = await comprobarRelaciones(db, userId, r.data);
+  if ("errores" in v) return fallo(v.errores);
+  const valores = { ...v.valores, fecha: r.data.fecha, periodo: r.data.periodo };
+  const d = r.data;
 
   if (movimientoId === null) {
     if (demo && (await db.$count(movimientos, eq(movimientos.userId, userId))) >= MAX_MOVIMIENTOS_DEMO) {

@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { db } from "@/db";
 import { borrarDemosCaducadas } from "@/lib/demos";
+import { ponerAlDiaATodos } from "@/lib/repetidos";
 
 function autorizado(cabecera: string | null) {
   const secreto = process.env.CRON_SECRET;
@@ -10,7 +11,9 @@ function autorizado(cabecera: string | null) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+/** Cada noche: borra las demos caducadas y apunta los repetidos automáticos que tocan. */
 export async function GET(peticion: Request) {
   if (!autorizado(peticion.headers.get("authorization"))) return new Response(null, { status: 401 });
-  return Response.json({ borradas: await borrarDemosCaducadas(db) });
+  const borradas = await borrarDemosCaducadas(db);
+  return Response.json({ borradas, apuntados: await ponerAlDiaATodos(db) });
 }

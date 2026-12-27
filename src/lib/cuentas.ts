@@ -1,10 +1,11 @@
 import { and, count, eq, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { BaseDatos } from "@/db";
-import { apartados, cuentas, movimientos, reasignaciones, tipoCuenta } from "@/db/schema";
+import { apartados, cuentas, movimientos, reasignaciones, repetidos, tipoCuenta } from "@/db/schema";
 import { getApartados, getSaldos } from "./consultas";
 import { parseImporte } from "./dinero";
 import { hoy } from "./fechas";
+import { leerImporte } from "./movimientos";
 
 /** Topes de sobra para una persona, que evitan abusos desde la demo. */
 export const MAX_CUENTAS = 40;
@@ -27,14 +28,6 @@ function leer<T extends z.ZodType>(esquema: T, datos: unknown): { datos: z.outpu
   const errores: ErroresCuenta = {};
   for (const { path, message } of r.error.issues) errores[String(path[0] ?? "general")] ??= message;
   return { errores };
-}
-
-/** Importe obligatorio y positivo, o un mensaje de error. */
-function leerImporte(texto: string): number | string {
-  const cent = parseImporte(texto);
-  if (cent === null) return texto.trim() ? "Escríbelo así: 12,50" : "Escribe un importe";
-  if (cent === 0) return "Tiene que ser mayor que cero";
-  return cent > MAX_IMPORTE_CENT ? "Es demasiado alto" : cent;
 }
 
 /** Bloquea la cuenta mientras se mueve su dinero, para que dos cambios a la vez no gasten lo mismo. */
@@ -103,6 +96,13 @@ export async function archivarCuenta(db: BaseDatos, userId: string, id: number, 
     if (archivar && [...(await repartoDe(tx, userId, id)).values()].some((cent) => cent !== 0)) {
       return fallo({ general: "Para archivarla tiene que estar a cero, apartados incluidos. Traspasa antes el dinero a otra cuenta." });
     }
+    if (archivar) {
+      // Nada debe seguir apuntándose en una cuenta archivada.
+      await tx
+        .update(repetidos)
+        .set({ pausado: true })
+        .where(and(eq(repetidos.userId, userId), or(eq(repetidos.cuentaId, id), eq(repetidos.cuentaDestinoId, id))));
+    }
     await tx.update(cuentas).set({ activa: !archivar }).where(and(eq(cuentas.userId, userId), eq(cuentas.id, id)));
     return { ok: true, id };
   });
@@ -118,6 +118,8 @@ export async function borrarCuenta(db: BaseDatos, userId: string, id: number): P
     if (n) return fallo({ general: "Tiene movimientos, así que no se puede borrar. Puedes archivarla cuando esté a cero." });
     const [{ a }] = await tx.select({ a: count() }).from(apartados).where(and(eq(apartados.userId, userId), eq(apartados.cuentaId, id)));
     if (a) return fallo({ general: "Tiene apartados. Bórralos antes." });
+    const suyos = and(eq(repetidos.userId, userId), or(eq(repetidos.cuentaId, id), eq(repetidos.cuentaDestinoId, id)));
+    if (await tx.$count(repetidos, suyos)) return fallo({ general: "Tiene movimientos repetidos. Bórralos o cámbialos de cuenta antes." });
     await tx.delete(cuentas).where(and(eq(cuentas.userId, userId), eq(cuentas.id, id)));
     return { ok: true, id };
   });
@@ -229,6 +231,10 @@ async function bloquearApartado(tx: BaseDatos, userId: string, id: number) {
   return buscar();
 }
 
+/** Los repetidos que usaban el apartado siguen, pero sobre el dinero libre. */
+const soltarRepetidos = (tx: BaseDatos, userId: string, id: number) =>
+  tx.update(repetidos).set({ apartadoId: null }).where(and(eq(repetidos.userId, userId), eq(repetidos.apartadoId, id)));
+
 /** Al cerrar, lo que quede vuelve a libre. El historial se conserva. */
 export async function cerrarApartado(db: BaseDatos, userId: string, id: number): Promise<ResultadoCuenta> {
   return db.transaction(async (tx) => {
@@ -246,6 +252,7 @@ export async function cerrarApartado(db: BaseDatos, userId: string, id: number):
         nota: "Cierre",
       });
     }
+    await soltarRepetidos(tx, userId, id);
     await tx.update(apartados).set({ cerrado: true, recibeIntereses: false }).where(and(eq(apartados.userId, userId), eq(apartados.id, id)));
     return { ok: true, id };
   });
@@ -272,6 +279,7 @@ export async function borrarApartado(db: BaseDatos, userId: string, id: number):
     await tx.delete(reasignaciones).where(and(suyas, sql`(${reasignaciones.origenId} IS NULL OR ${reasignaciones.destinoId} IS NULL)`));
     await tx.update(reasignaciones).set({ origenId: null }).where(and(eq(reasignaciones.userId, userId), eq(reasignaciones.origenId, id)));
     await tx.update(reasignaciones).set({ destinoId: null }).where(and(eq(reasignaciones.userId, userId), eq(reasignaciones.destinoId, id)));
+    await soltarRepetidos(tx, userId, id);
     await tx.delete(apartados).where(and(eq(apartados.userId, userId), eq(apartados.id, id)));
     return { ok: true, id };
   });

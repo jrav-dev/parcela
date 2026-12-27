@@ -5,9 +5,12 @@ import {
   apartados,
   categorias,
   cuentas,
+  frecuencia,
   grupoCategoria,
   movimientos,
   reasignaciones,
+  repeticiones,
+  repetidos,
   tipoCuenta,
   tipoMovimiento,
 } from "@/db/schema";
@@ -58,6 +61,27 @@ export const esquemaImportacion = z.strictObject({
       }),
     )
     .default([]),
+  /** Lo que se repite, con los meses que ya están apuntados u omitidos para no duplicarlos. */
+  repetidos: z
+    .array(
+      z.strictObject({
+        tipo: z.enum(tipoMovimiento.enumValues),
+        cuenta: nombre,
+        destino: nombre.optional(),
+        categoria: nombre.optional(),
+        apartado: nombre.optional(),
+        importeCent: cent.positive(),
+        descripcion: z.string().trim().max(120).optional(),
+        frecuencia: z.enum(frecuencia.enumValues),
+        dia: z.number().int().min(1).max(31),
+        desde: periodo,
+        cuentaMesSiguiente: z.boolean().default(false),
+        automatico: z.boolean().default(false),
+        pausado: z.boolean().default(false),
+        resueltos: z.array(z.strictObject({ mes: periodo, omitido: z.boolean().default(false) })).default([]),
+      }),
+    )
+    .default([]),
   /** Lo que debe salir. Si algo no coincide, no se guarda nada. */
   comprobar: z
     .strictObject({
@@ -96,7 +120,7 @@ export async function importar(db: BaseDatos, userId: string, entrada: unknown, 
       if ((nMovs || nCuentas) && !reemplazar) {
         throw new ErrorImportacion([`Este usuario ya tiene ${nCuentas} cuentas y ${nMovs} movimientos. Usa --reemplazar para sustituirlos.`]);
       }
-      for (const tabla of [movimientos, reasignaciones, apartados, categorias, cuentas]) await tx.delete(tabla).where(eq(tabla.userId, userId));
+      for (const tabla of [repetidos, movimientos, reasignaciones, apartados, categorias, cuentas]) await tx.delete(tabla).where(eq(tabla.userId, userId));
 
       const idCuenta = new Map(
         (
@@ -125,8 +149,8 @@ export async function importar(db: BaseDatos, userId: string, entrada: unknown, 
         ? await tx.insert(apartados).values(filasApartado).returning({ id: apartados.id, nombre: apartados.nombre, cuentaId: apartados.cuentaId })
         : [];
 
-      const filas = datos.movimientos.map((m, i) => {
-        const donde = `Movimiento ${i + 1} (${m.fecha}, ${m.importeCent / 100} €)`;
+      type Relaciones = Pick<(typeof datos.movimientos)[number], "tipo" | "cuenta" | "destino" | "categoria" | "apartado">;
+      const relacionar = (m: Relaciones, donde: string) => {
         const cuentaId = cuentaDe(m.cuenta, donde);
         const traspaso = m.tipo === "traspaso";
         const cuentaDestinoId = m.destino ? cuentaDe(m.destino, donde) : null;
@@ -148,11 +172,19 @@ export async function importar(db: BaseDatos, userId: string, entrada: unknown, 
           if (a) apartadoId = a.id;
           else problemas.push(`${donde}: no existe el apartado «${m.apartado}» en esa cuenta`);
         }
-        return {
-          userId, fecha: m.fecha, periodo: m.periodo ?? m.fecha.slice(0, 7), tipo: m.tipo, cuentaId, cuentaDestinoId, categoriaId, apartadoId,
-          importeCent: m.importeCent, descripcion: m.descripcion || null,
-        };
-      });
+        return { userId, tipo: m.tipo, cuentaId, cuentaDestinoId, categoriaId, apartadoId };
+      };
+      const filas = datos.movimientos.map((m, i) => ({
+        ...relacionar(m, `Movimiento ${i + 1} (${m.fecha}, ${m.importeCent / 100} €)`),
+        fecha: m.fecha,
+        periodo: m.periodo ?? m.fecha.slice(0, 7),
+        importeCent: m.importeCent,
+        descripcion: m.descripcion || null,
+      }));
+      const filasRepetido = datos.repetidos.map(({ resueltos, cuenta, destino, categoria, apartado, ...x }, i) => ({
+        resueltos,
+        fila: { ...x, ...relacionar({ tipo: x.tipo, cuenta, destino, categoria, apartado }, `Repetido ${i + 1} (${x.importeCent / 100} €)`), descripcion: x.descripcion || null },
+      }));
       if (problemas.length) throw new ErrorImportacion(problemas);
 
       const filasCambio = datos.reasignaciones.map((c, i) => {
@@ -172,6 +204,13 @@ export async function importar(db: BaseDatos, userId: string, entrada: unknown, 
       if (filasCambio.length) await tx.insert(reasignaciones).values(filasCambio);
 
       for (let i = 0; i < filas.length; i += 500) await tx.insert(movimientos).values(filas.slice(i, i + 500));
+
+      for (const { fila, resueltos } of filasRepetido) {
+        const [{ id }] = await tx.insert(repetidos).values(fila).returning({ id: repetidos.id });
+        if (resueltos.length) {
+          await tx.insert(repeticiones).values(resueltos.map((x) => ({ userId, repetidoId: id, mes: x.mes, omitida: x.omitido })));
+        }
+      }
 
       problemas.push(...(await comprobar(tx, userId, datos.comprobar)));
       if (problemas.length) throw new ErrorImportacion(problemas);

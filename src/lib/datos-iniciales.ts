@@ -5,6 +5,7 @@ import {
   cuentas,
   movimientos,
   reasignaciones,
+  repetidos,
   type GrupoCategoria,
   type TipoCuenta,
   type TipoMovimiento,
@@ -136,10 +137,9 @@ export async function crearDemo(db: BaseDatos, userId: string, hoy = hoyEnEspana
     apuntar(p, 4, "gasto_fijo", "Nómina", 2200, { categoria: ["Transporte", "gasto_fijo"], descripcion: "Abono" });
     apuntar(p, 5, "gasto_fijo", "Nómina", 1099, { categoria: ["Suscripciones", "gasto_fijo"], descripcion: "Música" });
     apuntar(p, 8, "gasto_fijo", "Nómina", 1399, { categoria: ["Suscripciones", "gasto_fijo"], descripcion: "Series" });
-    apuntar(p, 10, "gasto_fijo", "Nómina", invierno ? entre(8500, 11800) : entre(4200, 6300), {
-      categoria: ["Suministros", "gasto_fijo"],
-      descripcion: "Luz y gas",
-    });
+    const luz = invierno ? entre(8500, 11800) : entre(4200, 6300);
+    // La de este mes se deja sin apuntar: así la demo enseña cómo se confirma un repetido.
+    if (i > 0) apuntar(p, 10, "gasto_fijo", "Nómina", luz, { categoria: ["Suministros", "gasto_fijo"], descripcion: "Luz y gas" });
     apuntar(p, 12, "gasto_fijo", "Nómina", 3500, { categoria: ["Suministros", "gasto_fijo"], descripcion: "Internet" });
     if (i % 2 === 0) apuntar(p, 14, "gasto_ajeno", "Día a día", entre(2500, 7000), { descripcion: "Regalo a medias" });
 
@@ -176,4 +176,26 @@ export async function crearDemo(db: BaseDatos, userId: string, hoy = hoyEnEspana
     importeCent: 250000,
     nota: "Reparto inicial",
   });
+
+  const repetir = (dia: number, categoria: string, importeCent: number, descripcion: string | null, automatico = true) => ({
+    userId,
+    tipo: "gasto_fijo" as const,
+    cuentaId: cta.get("Nómina")!,
+    categoriaId: cat.get(clave(categoria, "gasto_fijo"))!,
+    importeCent,
+    descripcion,
+    frecuencia: "mensual" as const,
+    dia,
+    // Los automáticos ya están apuntados hasta hoy.
+    desde: automatico && dia <= Number(hoy.slice(8)) ? sumarMeses(mesActual, 1) : mesActual,
+    automatico,
+  });
+  const ultimaLuz = filas.findLast((m) => m.descripcion === "Luz y gas")!.importeCent;
+  await db.insert(repetidos).values([
+    repetir(1, "Alquiler", 64000, null),
+    repetir(5, "Suscripciones", 1099, "Música"),
+    repetir(8, "Suscripciones", 1399, "Series"),
+    repetir(10, "Suministros", ultimaLuz, "Luz y gas", false),
+    repetir(12, "Suministros", 3500, "Internet"),
+  ]);
 }

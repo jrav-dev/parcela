@@ -5,6 +5,7 @@ import { cerrarApartado, moverDinero } from "@/lib/cuentas";
 import { crearDemo } from "@/lib/datos-iniciales";
 import { exportar } from "@/lib/exportar";
 import { importar } from "@/lib/importar";
+import { confirmarMes, getRepetidos, omitirMes, ponerAlDia } from "@/lib/repetidos";
 import { crearBase, crearUsuario } from "./base";
 
 let db: BaseDatos;
@@ -23,9 +24,16 @@ it("lo descargado se puede volver a importar y queda idéntico", async () => {
   await moverDinero(db, "ana", { cuentaId: colchon.cuentaId, origenId: colchon.id, destinoId: viaje.id, importe: "50" });
   await cerrarApartado(db, "ana", apartados[2].id);
 
+  // Un repetido confirmado, otro omitido: la copia no debe volver a apuntarlos.
+  const reps = await getRepetidos(db, "ana", "2027-01-30");
+  const de = (d: string) => reps.find((r) => r.descripcion === d)!.id;
+  await confirmarMes(db, "ana", de("Luz y gas"), "2026-12", "70", "2027-01-30");
+  await omitirMes(db, "ana", de("Música"), "2027-01", "2027-01-30");
+
   const copia = JSON.parse(JSON.stringify(await exportar(db, "ana")));
   await importar(db, "copia", copia);
   expect(JSON.parse(JSON.stringify(await exportar(db, "copia")))).toEqual(copia);
+  expect(await ponerAlDia(db, "copia", "2027-01-30")).toBe(await ponerAlDia(db, "ana", "2027-01-30"));
   expect(await reparto("copia")).toEqual(await reparto("ana"));
   expect((await getSaldos(db, "copia")).map((c) => c.saldoCent)).toEqual((await getSaldos(db, "ana")).map((c) => c.saldoCent));
 });

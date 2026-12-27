@@ -1,6 +1,6 @@
 import { and, asc, eq } from "drizzle-orm";
 import type { BaseDatos } from "@/db";
-import { apartados, categorias, cuentas, movimientos, reasignaciones } from "@/db/schema";
+import { apartados, categorias, cuentas, movimientos, reasignaciones, repeticiones, repetidos } from "@/db/schema";
 import { getResumenMensual, getSaldos } from "./consultas";
 import type { DatosImportacion } from "./importar";
 
@@ -16,6 +16,8 @@ export async function exportar(db: BaseDatos, userId: string): Promise<DatosImpo
       const aps = await tx.select().from(apartados).where(eq(apartados.userId, userId)).orderBy(asc(apartados.orden), asc(apartados.id));
       const movs = await tx.select().from(movimientos).where(and(eq(movimientos.userId, userId))).orderBy(asc(movimientos.fecha), asc(movimientos.id));
       const cambios = await tx.select().from(reasignaciones).where(eq(reasignaciones.userId, userId)).orderBy(asc(reasignaciones.id));
+      const reps = await tx.select().from(repetidos).where(eq(repetidos.userId, userId)).orderBy(asc(repetidos.id));
+      const hechos = await tx.select().from(repeticiones).where(eq(repeticiones.userId, userId)).orderBy(asc(repeticiones.mes));
       const saldos = await getSaldos(tx, userId);
       const meses = await getResumenMensual(tx, userId);
 
@@ -55,6 +57,22 @@ export async function exportar(db: BaseDatos, userId: string): Promise<DatosImpo
             nota: opcional(c.nota),
           };
         }),
+        repetidos: reps.map((x) => ({
+          tipo: x.tipo,
+          cuenta: cuenta.get(x.cuentaId)!,
+          destino: x.cuentaDestinoId ? cuenta.get(x.cuentaDestinoId) : undefined,
+          categoria: x.categoriaId ? categoria.get(x.categoriaId) : undefined,
+          apartado: x.apartadoId ? apartado.get(x.apartadoId)?.nombre : undefined,
+          importeCent: x.importeCent,
+          descripcion: opcional(x.descripcion),
+          frecuencia: x.frecuencia,
+          dia: x.dia,
+          desde: x.desde,
+          cuentaMesSiguiente: x.cuentaMesSiguiente,
+          automatico: x.automatico,
+          pausado: x.pausado,
+          resueltos: hechos.filter((h) => h.repetidoId === x.id).map((h) => ({ mes: h.mes, omitido: h.omitida })),
+        })),
         comprobar: {
           saldosCent: Object.fromEntries(saldos.map((c) => [c.nombre, c.saldoCent])),
           meses: meses.map(({ periodo, ingresosCent, extraCent, fijosCent, variablesCent, ajenosCent, patrimonioCent }) => ({
