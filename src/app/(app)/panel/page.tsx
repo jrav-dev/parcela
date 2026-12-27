@@ -33,7 +33,7 @@ export default async function Panel({ searchParams }: PageProps<"/panel">) {
     getMovimientos(db, id, { periodo, limite: 6 }),
   ]);
   const total = saldos.reduce((s, c) => s + c.saldoCent, 0);
-  const cuentas = saldos.filter((c) => c.activa || c.saldoCent !== 0).map((c) => {
+  const cuentas = saldos.filter((c) => c.saldoCent !== 0).map((c) => {
     const reparto = conApartados.find((a) => a.cuenta.id === c.id);
     return { ...c, apartados: reparto?.apartados ?? [], libreCent: reparto?.libreCent ?? c.saldoCent };
   });

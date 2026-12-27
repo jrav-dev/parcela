@@ -1,5 +1,6 @@
 /* Todo el dinero en una banda: el ancho de cada tramo es lo que vale. */
 .banda {
+  container-type: inline-size;
   display: flex;
   gap: 10px;
 }
@@ -17,6 +18,8 @@
 }
 
 .tramos {
+  /* Una cuenta pequeña tiene sitio para su nombre, pero su tramo no aparenta más de lo que es. */
+  width: clamp(4px, calc(var(--parte) * 100cqi), 100%);
   display: flex;
   gap: 2px;
   height: 112px;
@@ -26,7 +29,7 @@
 
 .tramo {
   flex: var(--peso) 1 0;
-  min-width: 6px;
+  min-width: 3px;
   container-type: size;
   background: var(--fondo-tramo, var(--neutro));
   color: var(--texto-tramo, var(--neutro-texto));
@@ -110,7 +113,7 @@ a.entrada:hover {
 
   .tramos {
     height: 40px;
-    width: max(var(--ancho), 12px);
+    width: max(var(--ancho), 4px);
     border-radius: 6px;
   }
 

@@ -23,13 +23,14 @@ const peso = (cent: number) => Math.max(cent, 0) / 100;
 export function Banda({ cuentas, leyenda }: { cuentas: CuentaBanda[]; leyenda: "enlaces" | "nombres" | "libre" }) {
   const enlaces = leyenda === "enlaces";
   const mayor = Math.max(...cuentas.map((c) => c.saldoCent), 1);
+  const total = cuentas.reduce((t, c) => t + Math.max(c.saldoCent, 0), 0) || 1;
   return (
     <ul className={`lista ${clases.banda}`}>
       {cuentas.map((c) => (
         <li
           key={c.id}
           className={`${clases.cuenta} ${c.apartados.length ? clases["con-apartados"] : ""}`}
-          style={vars({ "--peso": peso(c.saldoCent), "--ancho": `${(Math.max(c.saldoCent, 0) / mayor) * 100}%` })}
+          style={vars({ "--peso": peso(c.saldoCent), "--parte": Math.max(c.saldoCent, 0) / total, "--ancho": `${(Math.max(c.saldoCent, 0) / mayor) * 100}%` })}
         >
           <div className={clases.rotulo}>
             <span>{c.nombre}</span>
@@ -38,7 +39,7 @@ export function Banda({ cuentas, leyenda }: { cuentas: CuentaBanda[]; leyenda: "
             </Text>
           </div>
           <div className={clases.tramos}>
-            {c.apartados.map((a) => {
+            {c.apartados.filter((a) => a.saldoCent > 0).map((a) => {
               const { fondo, texto } = colorApartado(a.color);
               const props = {
                 className: clases.tramo,
@@ -55,13 +56,13 @@ export function Banda({ cuentas, leyenda }: { cuentas: CuentaBanda[]; leyenda: "
                 </div>
               );
             })}
-            <div
+            {c.libreCent > 0 && <div
               className={clases.tramo}
               style={vars({ "--peso": peso(c.libreCent) })}
               title={c.apartados.length ? `Libre: ${formatEuros(c.libreCent)}` : undefined}
             >
               {c.apartados.length > 0 && <Interior nombre="Libre" cent={c.libreCent} />}
-            </div>
+            </div>}
           </div>
           {c.apartados.length > 0 && (
             <ul className={`lista ${clases.leyenda} ${enlaces ? "" : clases["solo-movil"]}`}>

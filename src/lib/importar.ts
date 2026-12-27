@@ -1,0 +1,170 @@
+import { eq } from "drizzle-orm";
+import { z } from "zod";
+import type { BaseDatos } from "@/db";
+import {
+  apartados,
+  categorias,
+  cuentas,
+  grupoCategoria,
+  movimientos,
+  reasignaciones,
+  tipoCuenta,
+  tipoMovimiento,
+} from "@/db/schema";
+import { getResumenMensual, getSaldos } from "./consultas";
+import { esFecha } from "./fechas";
+
+const nombre = z.string().trim().min(1).max(60);
+const cent = z.number().int();
+const periodo = z.string().refine((p) => esFecha(`${p}-01`), "Mes no válido, se espera AAAA-MM");
+
+/** Formato del fichero. Los importes van en céntimos y las relaciones, por nombre. */
+export const esquemaImportacion = z.strictObject({
+  cuentas: z.array(z.strictObject({ nombre, tipo: z.enum(tipoCuenta.enumValues), saldoInicialCent: cent, activa: z.boolean().default(true) })).min(1),
+  categorias: z.array(
+    z.strictObject({
+      nombre,
+      grupo: z.enum(grupoCategoria.enumValues),
+      icono: z.string().max(30).optional(),
+      extraordinaria: z.boolean().default(false),
+    }),
+  ),
+  apartados: z
+    .array(z.strictObject({ nombre, cuenta: nombre, objetivoCent: cent.positive().optional(), recibeIntereses: z.boolean().default(false) }))
+    .default([]),
+  movimientos: z.array(
+    z.strictObject({
+      fecha: z.string().refine(esFecha, "Fecha no válida, se espera AAAA-MM-DD"),
+      periodo: periodo.optional(),
+      tipo: z.enum(tipoMovimiento.enumValues),
+      cuenta: nombre,
+      destino: nombre.optional(),
+      categoria: nombre.optional(),
+      apartado: nombre.optional(),
+      importeCent: cent.positive(),
+      descripcion: z.string().trim().max(200).optional(),
+    }),
+  ),
+  /** Lo que debe salir. Si algo no coincide, no se guarda nada. */
+  comprobar: z
+    .strictObject({
+      saldosCent: z.record(z.string(), cent).default({}),
+      meses: z
+        .array(z.strictObject({ periodo, ingresosCent: cent, extraCent: cent, fijosCent: cent, variablesCent: cent, ajenosCent: cent, patrimonioCent: cent }))
+        .default([]),
+    })
+    .default({ saldosCent: {}, meses: [] }),
+});
+
+export type DatosImportacion = z.input<typeof esquemaImportacion>;
+
+export class ErrorImportacion extends Error {
+  constructor(readonly problemas: string[]) {
+    super(problemas.join("\n"));
+  }
+}
+
+type Opciones = { reemplazar?: boolean; soloProbar?: boolean };
+class Deshacer extends Error {}
+
+/** Carga los datos de un usuario en una sola transacción: o entra todo y cuadra, o no cambia nada. */
+export async function importar(db: BaseDatos, userId: string, entrada: unknown, { reemplazar, soloProbar }: Opciones = {}) {
+  const r = esquemaImportacion.safeParse(entrada);
+  if (!r.success) throw new ErrorImportacion(r.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`));
+  const datos = r.data;
+
+  const informe = { cuentas: datos.cuentas.length, categorias: datos.categorias.length, apartados: datos.apartados.length, movimientos: datos.movimientos.length };
+  try {
+    await db.transaction(async (tx) => {
+      const [nMovs, nCuentas] = [
+        await tx.$count(movimientos, eq(movimientos.userId, userId)),
+        await tx.$count(cuentas, eq(cuentas.userId, userId)),
+      ];
+      if ((nMovs || nCuentas) && !reemplazar) {
+        throw new ErrorImportacion([`Este usuario ya tiene ${nCuentas} cuentas y ${nMovs} movimientos. Usa --reemplazar para sustituirlos.`]);
+      }
+      for (const tabla of [movimientos, reasignaciones, apartados, categorias, cuentas]) await tx.delete(tabla).where(eq(tabla.userId, userId));
+
+      const idCuenta = new Map(
+        (
+          await tx
+            .insert(cuentas)
+            .values(datos.cuentas.map((c, orden) => ({ ...c, userId, orden })))
+            .returning({ id: cuentas.id, nombre: cuentas.nombre })
+        ).map((c) => [c.nombre, c.id]),
+      );
+      const listaCategorias = datos.categorias.length
+        ? await tx
+            .insert(categorias)
+            .values(datos.categorias.map((c, orden) => ({ ...c, userId, orden })))
+            .returning({ id: categorias.id, nombre: categorias.nombre, grupo: categorias.grupo })
+        : [];
+
+      const problemas: string[] = [];
+      const cuentaDe = (n: string, donde: string) => {
+        const id = idCuenta.get(n);
+        if (!id) problemas.push(`${donde}: no existe la cuenta «${n}»`);
+        return id ?? 0;
+      };
+      const filasApartado = datos.apartados.map(({ cuenta, ...a }, orden) => ({ ...a, userId, orden, cuentaId: cuentaDe(cuenta, `Apartado ${a.nombre}`) }));
+      if (problemas.length) throw new ErrorImportacion(problemas);
+      const listaApartados = filasApartado.length
+        ? await tx.insert(apartados).values(filasApartado).returning({ id: apartados.id, nombre: apartados.nombre, cuentaId: apartados.cuentaId })
+        : [];
+
+      const filas = datos.movimientos.map((m, i) => {
+        const donde = `Movimiento ${i + 1} (${m.fecha}, ${m.importeCent / 100} €)`;
+        const cuentaId = cuentaDe(m.cuenta, donde);
+        const traspaso = m.tipo === "traspaso";
+        const cuentaDestinoId = m.destino ? cuentaDe(m.destino, donde) : null;
+        if (traspaso !== (cuentaDestinoId !== null)) problemas.push(`${donde}: solo los traspasos llevan cuenta de destino, y la necesitan`);
+        if (cuentaDestinoId === cuentaId) problemas.push(`${donde}: el origen y el destino son la misma cuenta`);
+
+        let categoriaId: number | null = null;
+        if (m.categoria) {
+          // Una categoría puede repetirse como ingreso y como gasto; se prefiere la del mismo tipo.
+          const posibles = listaCategorias.filter((c) => c.nombre === m.categoria && (c.grupo === "ingreso") === (m.tipo === "ingreso"));
+          const c = posibles.find((p) => p.grupo === m.tipo) ?? posibles[0];
+          if (traspaso || m.tipo === "gasto_ajeno") problemas.push(`${donde}: los traspasos y los gastos ajenos no llevan categoría`);
+          else if (!c) problemas.push(`${donde}: no existe la categoría «${m.categoria}» para este tipo`);
+          else categoriaId = c.id;
+        }
+        let apartadoId: number | null = null;
+        if (m.apartado) {
+          const a = listaApartados.find((x) => x.nombre === m.apartado && (x.cuentaId === cuentaId || x.cuentaId === cuentaDestinoId));
+          if (a) apartadoId = a.id;
+          else problemas.push(`${donde}: no existe el apartado «${m.apartado}» en esa cuenta`);
+        }
+        return {
+          userId, fecha: m.fecha, periodo: m.periodo ?? m.fecha.slice(0, 7), tipo: m.tipo, cuentaId, cuentaDestinoId, categoriaId, apartadoId,
+          importeCent: m.importeCent, descripcion: m.descripcion || null,
+        };
+      });
+      if (problemas.length) throw new ErrorImportacion(problemas);
+      for (let i = 0; i < filas.length; i += 500) await tx.insert(movimientos).values(filas.slice(i, i + 500));
+
+      problemas.push(...(await comprobar(tx, userId, datos.comprobar)));
+      if (problemas.length) throw new ErrorImportacion(problemas);
+      if (soloProbar) throw new Deshacer();
+    });
+  } catch (e) {
+    if (!(e instanceof Deshacer)) throw e;
+  }
+  return informe;
+}
+
+async function comprobar(tx: BaseDatos, userId: string, esperado: z.output<typeof esquemaImportacion>["comprobar"]) {
+  const problemas: string[] = [];
+  const comparar = (que: string, sale: number | undefined, debe: number) => {
+    if (sale !== debe) problemas.push(`${que}: sale ${sale === undefined ? "nada" : sale / 100} y debería ser ${debe / 100}`);
+  };
+  const saldos = new Map((await getSaldos(tx, userId)).map((c) => [c.nombre, c.saldoCent]));
+  for (const [cuenta, debe] of Object.entries(esperado.saldosCent)) comparar(`Saldo de ${cuenta}`, saldos.get(cuenta), debe);
+  if (esperado.meses.length) {
+    const meses = new Map((await getResumenMensual(tx, userId)).map((m) => [m.periodo, m]));
+    for (const { periodo: p, ...totales } of esperado.meses) {
+      for (const [k, debe] of Object.entries(totales)) comparar(`${p}, ${k}`, meses.get(p)?.[k as keyof typeof totales], debe);
+    }
+  }
+  return problemas;
+}

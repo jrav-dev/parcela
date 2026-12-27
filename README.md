@@ -4,7 +4,7 @@ App para llevar las cuentas personales: ingresos, gastos, traspasos entre cuenta
 
 Se puede probar sin registro. «Probar la demo» crea una copia privada con datos inventados que se borra a las 24 horas.
 
-> En desarrollo. Ya funcionan el acceso, la demo, el panel, los movimientos, las cuentas y los apartados. Falta importar datos y el despliegue.
+> En desarrollo. Ya funcionan el acceso, la demo, el panel, los movimientos, las cuentas y los apartados. Falta el despliegue.
 
 ## Tecnología
 
@@ -29,6 +29,7 @@ Sin configurar GitHub, la app funciona solo con la demo. Para tener cuenta propi
 | `pnpm test` | Tests, con un Postgres en memoria |
 | `pnpm typecheck` y `pnpm lint` | Comprobaciones estáticas |
 | `pnpm db:generate` | Crea una migración tras cambiar `src/db/schema.ts` |
+| `pnpm importar` | Carga datos desde un fichero ([formato](docs/importar.md)) |
 | `pnpm db:studio` | Explora la base de datos |
 
 ## Decisiones

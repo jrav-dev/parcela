@@ -1,0 +1,22 @@
+{
+  "cuentas": [
+    { "nombre": "Banco", "tipo": "corriente", "saldoInicialCent": 100000 },
+    { "nombre": "Hucha", "tipo": "ahorro", "saldoInicialCent": 0 }
+  ],
+  "categorias": [
+    { "nombre": "Nómina", "grupo": "ingreso", "icono": "nomina" },
+    { "nombre": "Supermercado", "grupo": "gasto_variable", "icono": "super" }
+  ],
+  "apartados": [{ "nombre": "Vacaciones", "cuenta": "Hucha", "objetivoCent": 80000 }],
+  "movimientos": [
+    { "fecha": "2026-01-30", "periodo": "2026-02", "tipo": "ingreso", "cuenta": "Banco", "categoria": "Nómina", "importeCent": 150000 },
+    { "fecha": "2026-02-02", "tipo": "traspaso", "cuenta": "Banco", "destino": "Hucha", "apartado": "Vacaciones", "importeCent": 20000 },
+    { "fecha": "2026-02-03", "tipo": "gasto_variable", "cuenta": "Banco", "categoria": "Supermercado", "importeCent": 4525, "descripcion": "Compra semanal" }
+  ],
+  "comprobar": {
+    "saldosCent": { "Banco": 225475, "Hucha": 20000 },
+    "meses": [
+      { "periodo": "2026-02", "ingresosCent": 150000, "extraCent": 0, "fijosCent": 0, "variablesCent": 4525, "ajenosCent": 0, "patrimonioCent": 245475 }
+    ]
+  }
+}

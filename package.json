@@ -12,7 +12,8 @@
     "db:up": "docker compose up -d --wait",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env.local node_modules/drizzle-kit/bin.cjs migrate",
-    "db:studio": "node --env-file-if-exists=.env.local node_modules/drizzle-kit/bin.cjs studio"
+    "db:studio": "node --env-file-if-exists=.env.local node_modules/drizzle-kit/bin.cjs studio",
+    "importar": "tsx --env-file-if-exists=.env.local scripts/importar.ts"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.32",
