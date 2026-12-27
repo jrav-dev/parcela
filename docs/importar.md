@@ -13,3 +13,5 @@ Guarda tus ficheros en `privado/`, que git ignora. El formato es el de [`ejemplo
 - `comprobar` es opcional y muy recomendable: son los saldos y totales que ya conoces. Si algo no coincide, no se guarda nada.
 
 Si el usuario ya tiene datos hace falta `--reemplazar`, que borra los que tuviera.
+
+La opción «Descargar mis datos» de la app genera un fichero en este mismo formato, con sus comprobaciones. Sirve de copia de seguridad y para llevar los datos a otra instalación.

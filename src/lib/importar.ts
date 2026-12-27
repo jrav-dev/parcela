@@ -30,7 +30,7 @@ export const esquemaImportacion = z.strictObject({
     }),
   ),
   apartados: z
-    .array(z.strictObject({ nombre, cuenta: nombre, objetivoCent: cent.positive().optional(), recibeIntereses: z.boolean().default(false) }))
+    .array(z.strictObject({ nombre, cuenta: nombre, objetivoCent: cent.positive().optional(), recibeIntereses: z.boolean().default(false), cerrado: z.boolean().default(false) }))
     .default([]),
   movimientos: z.array(
     z.strictObject({
@@ -45,6 +45,19 @@ export const esquemaImportacion = z.strictObject({
       descripcion: z.string().trim().max(200).optional(),
     }),
   ),
+  /** Cambios de reparto dentro de una cuenta. Sin origen o sin destino, ese extremo es «libre». */
+  reasignaciones: z
+    .array(
+      z.strictObject({
+        fecha: z.string().refine(esFecha, "Fecha no válida, se espera AAAA-MM-DD"),
+        cuenta: nombre,
+        origen: nombre.optional(),
+        destino: nombre.optional(),
+        importeCent: cent.positive(),
+        nota: z.string().max(200).optional(),
+      }),
+    )
+    .default([]),
   /** Lo que debe salir. Si algo no coincide, no se guarda nada. */
   comprobar: z
     .strictObject({
@@ -141,6 +154,23 @@ export async function importar(db: BaseDatos, userId: string, entrada: unknown, 
         };
       });
       if (problemas.length) throw new ErrorImportacion(problemas);
+
+      const filasCambio = datos.reasignaciones.map((c, i) => {
+        const donde = `Cambio de reparto ${i + 1} (${c.fecha})`;
+        const cuentaId = cuentaDe(c.cuenta, donde);
+        const apartadoDe = (n: string | undefined) => {
+          if (n === undefined) return null;
+          const a = listaApartados.find((x) => x.nombre === n && x.cuentaId === cuentaId);
+          if (!a) problemas.push(`${donde}: no existe el apartado «${n}» en esa cuenta`);
+          return a?.id ?? null;
+        };
+        const [origenId, destinoId] = [apartadoDe(c.origen), apartadoDe(c.destino)];
+        if (c.origen === c.destino) problemas.push(`${donde}: el origen y el destino son el mismo`);
+        return { userId, fecha: c.fecha, origenId, destinoId, importeCent: c.importeCent, nota: c.nota ?? null };
+      });
+      if (problemas.length) throw new ErrorImportacion(problemas);
+      if (filasCambio.length) await tx.insert(reasignaciones).values(filasCambio);
+
       for (let i = 0; i < filas.length; i += 500) await tx.insert(movimientos).values(filas.slice(i, i + 500));
 
       problemas.push(...(await comprobar(tx, userId, datos.comprobar)));

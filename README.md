@@ -4,7 +4,19 @@ App para llevar las cuentas personales: ingresos, gastos, traspasos entre cuenta
 
 Se puede probar sin registro. «Probar la demo» crea una copia privada con datos inventados que se borra a las 24 horas.
 
-> En desarrollo. Ya funcionan el acceso, la demo, el panel, los movimientos, las cuentas y los apartados. Falta el despliegue.
+![Panel con todo el dinero repartido entre cuentas y apartados](docs/capturas/panel.jpg)
+
+<p>
+  <img src="docs/capturas/movil-panel.jpg" width="260" alt="Panel en el móvil, en modo oscuro">
+  <img src="docs/capturas/movil-apuntar.jpg" width="260" alt="Formulario para apuntar un gasto en el móvil">
+</p>
+
+## Qué hace
+
+- **Panel por mes:** cuánto tienes, en qué se ha ido y cómo se compara con tu media.
+- **Movimientos:** apuntar, editar, buscar y filtrar, pensado para hacerlo desde el móvil.
+- **Apartados:** reservar dinero para algo, moverlo y ver en qué se gastó.
+- **Tus datos son tuyos:** puedes descargarlos y volver a importarlos cuando quieras.
 
 ## Tecnología
 
@@ -39,3 +51,7 @@ Sin configurar GitHub, la app funciona solo con la demo. Para tener cuenta propi
 - **El dinero son céntimos enteros,** siempre positivos. El signo lo da el tipo de movimiento.
 - **La fecha y el mes en que cuenta un movimiento son datos distintos.** La nómina que llega el día 30 puede contar en el mes siguiente.
 - **Los traspasos no son ingresos ni gastos,** así que no cambian el ahorro del mes.
+
+## Desplegarla
+
+En [docs/desplegar.md](docs/desplegar.md) está cómo publicarla gratis en Vercel con una base de datos de Neon.

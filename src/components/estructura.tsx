@@ -1,7 +1,7 @@
 "use client";
 
 import { AppShell, Avatar, Button, Container, Group, Menu, Stack, Text, UnstyledButton, useComputedColorScheme, useMantineColorScheme } from "@mantine/core";
-import { IconLayoutDashboard, IconBuildingBank, IconList, IconLogout, IconMoon, IconPigMoney, IconPlus, IconSelector, IconSun } from "@tabler/icons-react";
+import { IconLayoutDashboard, IconBuildingBank, IconDownload, IconList, IconLogout, IconMoon, IconPigMoney, IconPlus, IconSelector, IconSun } from "@tabler/icons-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -111,6 +111,9 @@ function Cuenta({ nombre, imagen, completa }: { nombre: string; imagen: string |
           onClick={() => setColorScheme(oscuro ? "light" : "dark")}
         >
           {oscuro ? "Modo claro" : "Modo oscuro"}
+        </Menu.Item>
+        <Menu.Item component="a" href="/exportar" download leftSection={<IconDownload size={16} />}>
+          Descargar mis datos
         </Menu.Item>
         <Menu.Item leftSection={<IconLogout size={16} />} onClick={salir} disabled={saliendo}>
           Salir

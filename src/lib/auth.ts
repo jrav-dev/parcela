@@ -16,6 +16,8 @@ export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "pg", schema }),
   socialProviders: hayGitHub ? { github: { clientId: clientId!, clientSecret: clientSecret! } } : {},
   plugins: [anonymous({ generateName: () => "Visitante" })],
+  // Dos meses sin volver a entrar; se renueva con el uso. Las demos caducan antes, en sesion.ts.
+  session: { expiresIn: 60 * 60 * 24 * 60, updateAge: 60 * 60 * 24 },
   rateLimit: {
     enabled: process.env.NODE_ENV === "production",
     storage: "database",
