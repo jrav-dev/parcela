@@ -1,6 +1,6 @@
-# Finanzas
+<h1><img src="public/icono-192.png" width="40" alt="" align="top"> Parcela</h1>
 
-App para llevar las cuentas personales: ingresos, gastos, traspasos entre cuentas y apartados, que son partes de tus ahorros reservadas para algo concreto.
+**Cada euro en su sitio.** App para llevar las cuentas personales: ingresos, gastos, traspasos entre cuentas y apartados, que son partes de tus ahorros reservadas para algo concreto.
 
 Se puede probar sin registro. «Probar la demo» crea una copia privada con datos inventados que se borra a las 24 horas.
 

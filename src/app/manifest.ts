@@ -2,9 +2,9 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Finanzas",
-    short_name: "Finanzas",
-    description: "Tus cuentas, tus gastos y el dinero que apartas para cada cosa.",
+    name: "Parcela",
+    short_name: "Parcela",
+    description: "Cada euro en su sitio.",
     lang: "es",
     start_url: "/panel",
     display: "standalone",
@@ -13,7 +13,7 @@ export default function manifest(): MetadataRoute.Manifest {
     icons: [
       { src: "/icono-192.png", sizes: "192x192", type: "image/png" },
       { src: "/icono-512.png", sizes: "512x512", type: "image/png" },
-      { src: "/icono-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "/icono-recortable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     shortcuts: [{ name: "Apuntar", url: "/movimientos/nuevo" }],
   };

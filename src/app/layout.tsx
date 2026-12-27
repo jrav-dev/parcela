@@ -13,9 +13,9 @@ import { tema } from "@/lib/tema";
 const fuente = Hanken_Grotesk({ subsets: ["latin"], variable: "--fuente" });
 
 export const metadata: Metadata = {
-  title: { default: "Finanzas", template: "%s · Finanzas" },
-  description: "Lleva tus cuentas, tus gastos y el dinero que apartas para cada cosa.",
-  appleWebApp: { title: "Finanzas", statusBarStyle: "default" },
+  title: { default: "Parcela", template: "%s · Parcela" },
+  description: "Cada euro en su sitio: tus cuentas, tus gastos y el dinero que apartas para cada cosa.",
+  appleWebApp: { title: "Parcela", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

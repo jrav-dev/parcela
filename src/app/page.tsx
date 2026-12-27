@@ -2,6 +2,7 @@ import { Container, Stack, Text, Title } from "@mantine/core";
 import { redirect } from "next/navigation";
 import { Banda } from "@/components/banda";
 import { Entrar } from "@/components/entrar";
+import { Marca } from "@/components/logo";
 import { hayGitHub } from "@/lib/auth";
 import { getUsuario } from "@/lib/sesion";
 
@@ -25,8 +26,9 @@ export default async function Portada({ searchParams }: PageProps<"/">) {
   const { error } = await searchParams;
 
   return (
-    <Container component="main" size="lg" px={{ base: "md", sm: 32 }} py={{ base: 48, md: 96 }}>
-      <Stack gap="xl" maw={760}>
+    <Container component="main" size="lg" px={{ base: "md", sm: 32 }} py={{ base: 28, md: 48 }}>
+      <Marca size={34} />
+      <Stack gap="xl" maw={760} mt={{ base: 48, md: 72 }}>
         <Title order={1} fz={{ base: 40, sm: 64 }} lh={1.02} textWrap="balance" style={{ letterSpacing: "-0.035em" }}>
           Sabe para qué es cada euro que tienes ahorrado
         </Title>

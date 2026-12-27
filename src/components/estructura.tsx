@@ -1,12 +1,13 @@
 "use client";
 
-import { AppShell, Avatar, Button, Container, Group, Menu, Stack, Text, UnstyledButton, useComputedColorScheme, useMantineColorScheme } from "@mantine/core";
+import { AppShell, Avatar, Box, Button, Container, Group, Menu, Stack, Text, UnstyledButton, useComputedColorScheme, useMantineColorScheme } from "@mantine/core";
 import { IconLayoutDashboard, IconBuildingBank, IconDownload, IconList, IconLogout, IconMoon, IconPigMoney, IconPlus, IconSelector, IconSun } from "@tabler/icons-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { authCliente } from "@/lib/auth-cliente";
 import clases from "./estructura.module.css";
+import { Marca } from "./logo";
 
 const SECCIONES = [
   { href: "/panel", nombre: "Panel", Icono: IconLayoutDashboard },
@@ -29,9 +30,9 @@ export function Estructura({ nombre, imagen, avisoDemo, children }: Props) {
       padding={0}
     >
       <AppShell.Navbar className={clases.barra} p="md">
-        <Text component={Link} href="/panel" fw={700} fz="xl" c="inherit" td="none" px={12} pt={4} pb="lg">
-          Finanzas
-        </Text>
+        <Link href="/panel" aria-label="Parcela, ir al panel" className={clases.marca}>
+          <Marca />
+        </Link>
         <Button component={Link} href="/movimientos/nuevo" size="md" mb="lg" leftSection={<IconPlus size={18} aria-hidden />}>
           Apuntar
         </Button>
@@ -53,10 +54,15 @@ export function Estructura({ nombre, imagen, avisoDemo, children }: Props) {
 
       <AppShell.Main>
         <Container size="lg" px={{ base: "md", sm: 32 }} pt={{ base: "sm", sm: 36 }} pb={64}>
-          <Group hiddenFrom="sm" justify="space-between" wrap="nowrap" mb="lg">
-            <Text size="sm" c="dimmed">{avisoDemo}</Text>
-            <Cuenta nombre={nombre} imagen={imagen} />
-          </Group>
+          <Box hiddenFrom="sm" mb="lg">
+            <Group justify="space-between" wrap="nowrap">
+              <Link href="/panel" aria-label="Parcela, ir al panel" style={{ color: "inherit", textDecoration: "none" }}>
+                <Marca size={24} />
+              </Link>
+              <Cuenta nombre={nombre} imagen={imagen} />
+            </Group>
+            {avisoDemo && <Text size="xs" c="dimmed" mt={4}>{avisoDemo}</Text>}
+          </Box>
           {children}
         </Container>
       </AppShell.Main>

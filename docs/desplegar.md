@@ -8,7 +8,7 @@
    | `DATABASE_URL` | La conexión de Neon con *pooling* |
    | `DATABASE_URL_UNPOOLED` | La conexión directa, que usan las migraciones |
    | `BETTER_AUTH_SECRET` | `openssl rand -base64 32` |
-   | `BETTER_AUTH_URL` | La dirección de la web, por ejemplo `https://finanzas.vercel.app` |
+   | `BETTER_AUTH_URL` | La dirección de la web, por ejemplo `https://parcela.example.com` |
    | `CRON_SECRET` | `openssl rand -hex 24` |
    | `EMAILS_PERMITIDOS` | Los emails de GitHub que pueden tener cuenta |
    | `GITHUB_CLIENT_ID` y `GITHUB_CLIENT_SECRET` | Los de una [OAuth App](https://github.com/settings/developers) con callback `https://<tu-web>/api/auth/callback/github` |

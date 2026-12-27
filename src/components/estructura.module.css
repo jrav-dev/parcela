@@ -62,3 +62,10 @@
   font-weight: 600;
   text-decoration: none;
 }
+
+.marca {
+  align-self: flex-start;
+  padding: 4px 12px 24px;
+  color: inherit;
+  text-decoration: none;
+}

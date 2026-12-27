@@ -8,7 +8,7 @@ export async function GET() {
   return new Response(JSON.stringify(await exportar(db, id), null, 1), {
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Content-Disposition": `attachment; filename="finanzas-${hoy()}.json"`,
+      "Content-Disposition": `attachment; filename="parcela-${hoy()}.json"`,
       "Cache-Control": "private, no-store",
     },
   });
