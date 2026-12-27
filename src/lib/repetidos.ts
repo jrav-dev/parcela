@@ -238,11 +238,12 @@ export async function getSugerencias(db: BaseDatos, userId: string, hoy = hoyEnE
   const meses = Array.from({ length: MESES_MIRADOS }, (_, i) => sumarMeses(actual, i - MESES_MIRADOS));
   const destino = alias(cuentas, "destino");
   const filas = await db
-    .select({ m: movimientos, cuenta: cuentas.nombre, activa: cuentas.activa, destino: destino.nombre, categoria: categorias.nombre, icono: categorias.icono })
+    .select({ m: movimientos, cuenta: cuentas.nombre, activa: cuentas.activa, destino: destino.nombre, categoria: categorias.nombre, icono: categorias.icono, apartado: apartados.nombre })
     .from(movimientos)
     .innerJoin(cuentas, and(eq(cuentas.id, movimientos.cuentaId), eq(cuentas.userId, userId)))
     .leftJoin(destino, and(eq(destino.id, movimientos.cuentaDestinoId), eq(destino.userId, userId)))
     .leftJoin(categorias, and(eq(categorias.id, movimientos.categoriaId), eq(categorias.userId, userId)))
+    .leftJoin(apartados, and(eq(apartados.id, movimientos.apartadoId), eq(apartados.userId, userId)))
     .where(and(eq(movimientos.userId, userId), gte(movimientos.periodo, meses[0]), inArray(movimientos.tipo, ["ingreso", "gasto_fijo", "traspaso"])))
     .orderBy(asc(movimientos.fecha), asc(movimientos.id));
   const existentes = await db.select().from(repetidos).where(eq(repetidos.userId, userId));
@@ -287,11 +288,13 @@ export async function getSugerencias(db: BaseDatos, userId: string, hoy = hoyEnE
         destino: ultimo.destino,
         categoria: ultimo.categoria,
         icono: ultimo.icono,
+        apartado: ultimo.apartado,
         apartadoId: ultimo.m.apartadoId,
         importeCent: ultimo.m.importeCent,
-        // Solo se conserva una descripción que sea siempre la misma: «Neto 29,71 €» no vale para el mes que viene.
-        descripcion: descripciones.size === 1 ? ultimo.m.descripcion : null,
-        automatico: new Set(serie.map(({ m }) => m.importeCent)).size === 1,
+        // Se propone la última descripción si es siempre la misma o no lleva cifras: «Neto 29,71 €» no vale para el mes que viene.
+        descripcion: descripciones.size === 1 || !/\d/.test(ultimo.m.descripcion ?? "") ? ultimo.m.descripcion : null,
+        // Un ingreso no siempre llega el mismo día: mejor confirmarlo que darlo por cobrado.
+        automatico: ultimo.m.tipo !== "ingreso" && new Set(serie.map(({ m }) => m.importeCent)).size === 1,
         cuentaMesSiguiente: ultimo.m.periodo > ultimo.m.fecha.slice(0, 7),
         dia,
         proxima: diaEnMes(sumarMeses(ultimo.m.fecha.slice(0, 7), 1), dia),

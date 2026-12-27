@@ -39,6 +39,9 @@ Ponles un objetivo, mueve dinero entre ellos y mira en qué se gastó cada uno. 
 **Compara cada mes con tu media**<br>
 Cada categoría enseña lo que llevas gastado y resalta lo que pasa de lo habitual.
 
+**Lo que se repite, se apunta solo**<br>
+Detecta tus gastos fijos y los apunta cada mes, o te pregunta antes si el importe cambia. En el panel ves lo que falta por pagar.
+
 **Apunta en segundos desde el móvil**<br>
 Propone la cuenta que más usas y deduce si el gasto es fijo o variable. Se instala como una app.
 
@@ -90,6 +93,7 @@ flowchart LR
 - **El dinero son céntimos enteros.** Siempre positivos: el signo lo da el tipo de movimiento. Así no hay errores de redondeo.
 - **Dos cambios a la vez no gastan el mismo dinero.** Mover dinero bloquea la cuenta hasta terminar.
 - **La fecha y el mes en que cuenta un movimiento son datos distintos.** La nómina que llega el día 30 puede contar en el mes siguiente.
+- **Un gasto que se repite no se apunta dos veces.** Cada mes resuelto es una fila con clave primaria propia, separada del movimiento. Da igual que coincidan la tarea diaria y una visita, y si borras el movimiento no vuelve a aparecer.
 - **Importar es todo o nada.** Si un solo saldo no cuadra con lo esperado, no se guarda nada.
 
 <details>

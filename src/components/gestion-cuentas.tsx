@@ -52,7 +52,7 @@ export function MenuCuenta({ cuenta }: { cuenta: Cuenta }) {
       </Ventana>
       <Ventana abierta={ventana === "archivar"} cerrar={cerrar} titulo={`¿Archivar ${cuenta.nombre}?`}>
         <Confirmar
-          texto="Dejará de salir al apuntar. Conservas sus movimientos y puedes recuperarla cuando quieras."
+          texto="Dejará de salir al apuntar. Lo que se repita en ella queda en pausa. Conservas sus movimientos y puedes recuperarla cuando quieras."
           boton="Archivar"
           aviso="Cuenta archivada"
           accion={() => archivarCuenta(cuenta.id, true)}

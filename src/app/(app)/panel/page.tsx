@@ -4,24 +4,29 @@ import { Banda } from "@/components/banda";
 import { CategoriasMes } from "@/components/categorias-mes";
 import { Enlace } from "@/components/enlace";
 import { FilaMovimiento } from "@/components/fila-movimiento";
+import { FaltaEsteMes } from "@/components/falta-este-mes";
 import { GraficoMeses } from "@/components/grafico-meses";
 import { SelectorMes } from "@/components/selector-mes";
 import { SinDatos } from "@/components/sin-datos";
 import { db } from "@/db";
 import { getApartados, getGastosPorCategoria, getMovimientos, getResumenMensual, getSaldos } from "@/lib/consultas";
 import { formatConSigno, formatEuros } from "@/lib/dinero";
-import { elegirMes } from "@/lib/fechas";
+import { elegirMes, hoy } from "@/lib/fechas";
+import { getRepetidos, ponerAlDia } from "@/lib/repetidos";
 import { exigirUsuario } from "@/lib/sesion";
 
 export const metadata: Metadata = { title: "Panel" };
 
 export default async function Panel({ searchParams }: PageProps<"/panel">) {
   const { id } = await exigirUsuario();
-  const [{ mes: pedido }, saldos, resumen, conApartados] = await Promise.all([
+  // Lo automático que haya llegado hoy, antes de sumar nada.
+  await ponerAlDia(db, id);
+  const [{ mes: pedido }, saldos, resumen, conApartados, repetidos] = await Promise.all([
     searchParams,
     getSaldos(db, id),
     getResumenMensual(db, id),
     getApartados(db, id),
+    getRepetidos(db, id),
   ]);
   const meses = resumen.map((r) => r.periodo);
   const periodo = elegirMes(pedido, meses);
@@ -47,6 +52,8 @@ export default async function Panel({ searchParams }: PageProps<"/panel">) {
         </Text>
         <Banda cuentas={cuentas} leyenda="enlaces" />
       </section>
+
+      <FaltaEsteMes repetidos={repetidos} hoy={hoy()} />
 
       <section>
         <SelectorMes mes={periodo} meses={meses} ruta="/panel" orden={2} />

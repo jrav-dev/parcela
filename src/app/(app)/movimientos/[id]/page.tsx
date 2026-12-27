@@ -1,6 +1,7 @@
-import { Box, Title } from "@mantine/core";
+import { Box, Group, Title } from "@mantine/core";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { EnlaceBoton } from "@/components/enlace-boton";
 import { FormularioMovimiento } from "@/components/formulario-movimiento";
 import { db } from "@/db";
 import { getMovimiento, getOpciones } from "@/lib/consultas";
@@ -16,7 +17,10 @@ export default async function EditarMovimiento({ params }: PageProps<"/movimient
   if (!m) notFound();
   return (
     <Box maw={680} mx="auto">
-      <Title order={1} fz={{ base: 28, sm: 34 }} mb="xl">Editar movimiento</Title>
+      <Group justify="space-between" mb="xl">
+        <Title order={1} fz={{ base: 28, sm: 34 }}>Editar movimiento</Title>
+        <EnlaceBoton href={`/repetidos/nuevo?de=${m.id}`} variant="default">Repetir cada mes</EnlaceBoton>
+      </Group>
       <FormularioMovimiento
         id={m.id}
         opciones={opciones}

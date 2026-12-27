@@ -21,7 +21,6 @@ export const camposComunes = {
   apartadoId: id.nullable(),
   descripcion: z.string().trim().max(120, "Máximo 120 caracteres"),
 };
-const comunes = z.object(camposComunes);
 
 const esquema = z.object({
   ...camposComunes,
@@ -44,7 +43,7 @@ export function leerImporte(texto: string): number | string {
 }
 
 /** Comprueba el importe y que cuentas, categoría y apartado sean del usuario y encajen con el tipo. */
-export async function comprobarRelaciones(db: BaseDatos, userId: string, datos: z.output<typeof comunes>) {
+export async function comprobarRelaciones(db: BaseDatos, userId: string, datos: z.output<z.ZodObject<typeof camposComunes>>) {
   const errores = (e: Errores) => ({ errores: e });
   const importeCent = leerImporte(datos.importe);
   if (typeof importeCent === "string") return errores({ importe: importeCent });

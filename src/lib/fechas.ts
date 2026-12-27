@@ -13,10 +13,13 @@ export function sumarMeses(periodo: string, n: number) {
 const formato = (opciones: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat("es-ES", { ...opciones, timeZone: "UTC" });
 const mes = formato({ month: "short" });
+const mesSolo = formato({ month: "long" });
 const mesYAnio = formato({ month: "long", year: "numeric" });
 const dia = formato({ day: "numeric", month: "short" });
 
 export const mesCorto = (periodo: string) => mes.format(new Date(`${periodo}-01`));
+/** "marzo", a partir de un mes o de un día. */
+export const mesNombre = (fecha: string) => mesSolo.format(new Date(`${fecha.slice(0, 7)}-01`));
 export const mesLargo = (periodo: string) => {
   const t = mesYAnio.format(new Date(`${periodo}-01`));
   return t[0].toUpperCase() + t.slice(1);

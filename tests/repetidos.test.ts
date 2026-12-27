@@ -221,7 +221,7 @@ describe("detección", () => {
       });
     for (const [f, p] of [["2026-08-31", "2026-09"], ["2026-09-30", "2026-10"], ["2026-10-31", "2026-11"], ["2026-11-30", "2026-12"]]) await nomina(f, p);
     const mia = async () => (await getSugerencias(db, "ana", HOY)).find((x) => x.cuenta === "Día a día" && x.tipo === "ingreso");
-    expect(await mia()).toMatchObject({ dia: 31, cuentaMesSiguiente: true, proxima: "2026-12-31" });
+    expect(await mia()).toMatchObject({ dia: 31, automatico: false, cuentaMesSiguiente: true, proxima: "2026-12-31" });
     await nomina("2026-12-24", "2027-01");
     expect(await mia()).toMatchObject({ proxima: "2027-01-31" });
   });

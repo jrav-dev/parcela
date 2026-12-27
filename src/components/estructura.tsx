@@ -1,7 +1,7 @@
 "use client";
 
 import { AppShell, Avatar, Box, Button, Container, Group, Menu, Stack, Text, UnstyledButton, useComputedColorScheme, useMantineColorScheme } from "@mantine/core";
-import { IconLayoutDashboard, IconBuildingBank, IconDownload, IconList, IconLogout, IconMoon, IconPigMoney, IconPlus, IconSelector, IconSun } from "@tabler/icons-react";
+import { IconLayoutDashboard, IconBuildingBank, IconCalendarRepeat, IconDownload, IconList, IconLogout, IconMoon, IconPigMoney, IconPlus, IconSelector, IconSun } from "@tabler/icons-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -9,9 +9,11 @@ import { authCliente } from "@/lib/auth-cliente";
 import clases from "./estructura.module.css";
 import { Marca } from "./logo";
 
+// En el móvil no caben todas abajo: las marcadas con `enMenu` están en el menú de la cuenta.
 const SECCIONES = [
   { href: "/panel", nombre: "Panel", Icono: IconLayoutDashboard },
   { href: "/movimientos", nombre: "Movimientos", Icono: IconList },
+  { href: "/repetidos", nombre: "Repetidos", Icono: IconCalendarRepeat, enMenu: true },
   { href: "/apartados", nombre: "Apartados", Icono: IconPigMoney },
   { href: "/cuentas", nombre: "Cuentas", Icono: IconBuildingBank },
 ];
@@ -68,7 +70,7 @@ export function Estructura({ nombre, imagen, avisoDemo, children }: Props) {
       </AppShell.Main>
 
       <AppShell.Footer component="nav" aria-label="Secciones" hiddenFrom="sm" className={clases.pestanas}>
-        {SECCIONES.map(({ href, nombre: seccion, Icono }) => (
+        {SECCIONES.filter((x) => !x.enMenu).map(({ href, nombre: seccion, Icono }) => (
           <Link key={href} href={href} className={clases.pestana} aria-current={actual(href)}>
             <Icono size={22} stroke={1.7} aria-hidden />
             {seccion}
@@ -112,6 +114,9 @@ function Cuenta({ nombre, imagen, completa }: { nombre: string; imagen: string |
         </UnstyledButton>
       </Menu.Target>
       <Menu.Dropdown>
+        {!completa && SECCIONES.filter((x) => x.enMenu).map(({ href, nombre: seccion, Icono }) => (
+          <Menu.Item key={href} component={Link} href={href} leftSection={<Icono size={16} />}>{seccion}</Menu.Item>
+        ))}
         <Menu.Item
           leftSection={oscuro ? <IconSun size={16} /> : <IconMoon size={16} />}
           onClick={() => setColorScheme(oscuro ? "light" : "dark")}
