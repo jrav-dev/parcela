@@ -33,7 +33,7 @@ export function Banda({ cuentas, leyenda }: { cuentas: CuentaBanda[]; leyenda: "
           style={vars({ "--peso": peso(c.saldoCent), "--parte": Math.max(c.saldoCent, 0) / total, "--ancho": `${(Math.max(c.saldoCent, 0) / mayor) * 100}%` })}
         >
           <div className={clases.rotulo}>
-            <span>{c.nombre}</span>
+            {enlaces ? <Link href={`/cuentas/${c.id}`} className={clases.nombre}>{c.nombre}</Link> : <span>{c.nombre}</span>}
             <Text span fw={650} className="cifra" c={c.saldoCent < 0 ? "red" : undefined}>
               {formatEuros(c.saldoCent)}
             </Text>

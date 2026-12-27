@@ -8,6 +8,8 @@
   --barra-1: #47636a;
   --barra-2: #8aa7ad;
   --barra-3: #b9cacd;
+  --barra-negativa: #c64c23;
+  --linea-actual: #00717a;
   /* El gris atenuado por defecto no llega a 4,5:1. */
   --mantine-color-dimmed: #5b6669;
   --texto-positivo: var(--mantine-color-petroleo-9);
@@ -23,6 +25,8 @@
   --barra-1: #a9c2c6;
   --barra-2: #6c8a90;
   --barra-3: #435a5f;
+  --barra-negativa: #e47a56;
+  --linea-actual: #349aa3;
   --texto-positivo: var(--mantine-color-petroleo-3);
 }
 

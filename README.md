@@ -39,6 +39,9 @@ Ponles un objetivo, mueve dinero entre ellos y mira en qué se gastó cada uno. 
 **Compara cada mes con tu media**<br>
 Cada categoría enseña lo que llevas gastado y resalta lo que pasa de lo habitual.
 
+**Mira lo que ahorra cada cuenta**<br>
+Ves lo que llevas este mes frente al mismo día del mes pasado, y lo que quedó en cada uno de los anteriores.
+
 **Lo que se repite, se apunta solo**<br>
 Detecta tus gastos fijos y los apunta cada mes, o te pregunta antes si el importe cambia. En el panel ves lo que falta por pagar.
 

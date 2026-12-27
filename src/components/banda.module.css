@@ -17,6 +17,23 @@
   line-height: 1.35;
 }
 
+.nombre {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--neutro);
+  text-underline-offset: 4px;
+}
+
+.nombre:hover {
+  text-decoration-color: currentColor;
+}
+
+.nombre:focus-visible {
+  outline: 3px solid var(--mantine-primary-color-filled);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
 .tramos {
   /* Una cuenta pequeña tiene sitio para su nombre, pero su tramo no aparenta más de lo que es. */
   width: clamp(4px, calc(var(--parte) * 100cqi), 100%);

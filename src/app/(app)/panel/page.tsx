@@ -10,8 +10,9 @@ import { SelectorMes } from "@/components/selector-mes";
 import { SinDatos } from "@/components/sin-datos";
 import { db } from "@/db";
 import { getApartados, getGastosPorCategoria, getMovimientos, getResumenMensual, getSaldos } from "@/lib/consultas";
+import { compararMes, getDias } from "@/lib/ahorro";
 import { formatConSigno, formatEuros } from "@/lib/dinero";
-import { elegirMes, hoy } from "@/lib/fechas";
+import { elegirMes, hoy, mesNombre } from "@/lib/fechas";
 import { getRepetidos, ponerAlDia } from "@/lib/repetidos";
 import { exigirUsuario } from "@/lib/sesion";
 
@@ -21,12 +22,13 @@ export default async function Panel({ searchParams }: PageProps<"/panel">) {
   const { id } = await exigirUsuario();
   // Lo automático que haya llegado hoy, antes de sumar nada.
   await ponerAlDia(db, id);
-  const [{ mes: pedido }, saldos, resumen, conApartados, repetidos] = await Promise.all([
+  const [{ mes: pedido }, saldos, resumen, conApartados, repetidos, dias] = await Promise.all([
     searchParams,
     getSaldos(db, id),
     getResumenMensual(db, id),
     getApartados(db, id),
     getRepetidos(db, id),
+    getDias(db, id, null),
   ]);
   const meses = resumen.map((r) => r.periodo);
   const periodo = elegirMes(pedido, meses);
@@ -37,6 +39,7 @@ export default async function Panel({ searchParams }: PageProps<"/panel">) {
     getGastosPorCategoria(db, id, periodo),
     getMovimientos(db, id, { periodo, limite: 6 }),
   ]);
+  const { estado, previo } = compararMes(dias, periodo, hoy(), false);
   const total = saldos.reduce((s, c) => s + c.saldoCent, 0);
   const cuentas = saldos.filter((c) => c.saldoCent !== 0).map((c) => {
     const reparto = conApartados.find((a) => a.cuenta.id === c.id);
@@ -65,6 +68,9 @@ export default async function Panel({ searchParams }: PageProps<"/panel">) {
             <>Has gastado <Cifra color="red">{formatEuros(-mes.ahorroCent)}</Cifra> más de lo que ha entrado.</>
           )}
           {mes.extraCent > 0 && <> Aparte, <Cifra>{formatConSigno(mes.extraCent)}</Cifra> extraordinarios.</>}
+          {estado === "en curso" && previo?.dia && (
+            <> El {previo.dia} de {mesNombre(previo.periodo)} llevabas <Cifra>{formatConSigno(previo.entonces.quedaCent)}</Cifra>.</>
+          )}
         </Text>
         <Grid gap={{ base: 40, md: 56 }}>
           <GridCol span={{ base: 12, md: 6 }}>
@@ -91,7 +97,10 @@ export default async function Panel({ searchParams }: PageProps<"/panel">) {
       </section>
 
       <section>
-        <Title order={2} fz={{ base: 24, sm: 28 }}>Mes a mes</Title>
+        <Group justify="space-between">
+          <Title order={2} fz={{ base: 24, sm: 28 }}>Mes a mes</Title>
+          <Enlace href="/cuentas/todas" size="sm">Ver el ahorro por cuenta</Enlace>
+        </Group>
         <Text c="dimmed" mt={4} mb="lg">El hueco entre las barras y la línea es lo que ahorras.</Text>
         <GraficoMeses datos={resumen.slice(-12)} />
       </section>

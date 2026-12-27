@@ -23,7 +23,12 @@ export default async function Cuentas() {
         <Title order={1} fz={{ base: 28, sm: 34 }}>Cuentas</Title>
         <NuevaCuenta />
       </Group>
-      {activas.length > 0 && <Lista cuentas={activas} />}
+      {activas.length > 0 && (
+        <div>
+          <Lista cuentas={activas} />
+          <Enlace href="/cuentas/todas" size="sm" mt="sm" display="inline-block">Ver el ahorro de todas juntas</Enlace>
+        </div>
+      )}
       {archivadas.length > 0 && (
         <section>
           <Title order={2} fz="lg" mb="sm">Archivadas</Title>
@@ -43,7 +48,7 @@ function Lista({ cuentas }: { cuentas: Awaited<ReturnType<typeof getSaldos>> }) 
             {i > 0 && <Divider color="var(--linea)" />}
             <Group wrap="nowrap" gap="sm" pl="lg" pr="xs" py="sm">
               <div style={{ flex: 1, minWidth: 0 }}>
-                <Enlace href={`/movimientos?cuenta=${c.id}&todo=1`} c="inherit" fw={600} truncate display="block">{c.nombre}</Enlace>
+                <Enlace href={`/cuentas/${c.id}`} c="inherit" fw={600} truncate display="block">{c.nombre}</Enlace>
                 <Text size="sm" c="dimmed">{TIPOS_CUENTA[c.tipo]}</Text>
               </div>
               <Text fw={650} fz="lg" className="cifra" c={c.saldoCent < 0 ? "red" : undefined}>{formatEuros(c.saldoCent)}</Text>
