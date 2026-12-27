@@ -141,5 +141,6 @@ Para publicarla gratis en Vercel y Neon, sigue [la guía de despliegue](docs/des
 <br>
 
 <div align="center">
-  <sub>Las capturas y la demo usan datos inventados.</sub>
+  <sub>Las capturas y la demo usan datos inventados.<br>
+  Licencia <a href="LICENSE">MIT</a>. El nombre y el logo de Parcela no entran en la licencia.</sub>
 </div>
