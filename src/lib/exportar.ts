@@ -24,8 +24,9 @@ export async function exportar(db: BaseDatos, userId: string): Promise<DatosImpo
       const cuenta = new Map(ctas.map((c) => [c.id, c.nombre]));
       const categoria = new Map(cats.map((c) => [c.id, c.nombre]));
       const apartado = new Map(aps.map((a) => [a.id, a]));
+      const posicion = new Map(movs.map((m, i) => [m.id, i + 1]));
       return {
-        cuentas: ctas.map((c) => ({ nombre: c.nombre, tipo: c.tipo, saldoInicialCent: c.saldoInicialCent, activa: c.activa })),
+        cuentas: ctas.map((c) => ({ nombre: c.nombre, tipo: c.tipo, saldoInicialCent: c.saldoInicialCent, activa: c.activa, redondeo: c.redondeoDestinoId ? cuenta.get(c.redondeoDestinoId) : undefined })),
         categorias: cats.map((c) => ({ nombre: c.nombre, grupo: c.grupo, icono: opcional(c.icono), extraordinaria: c.extraordinaria })),
         apartados: aps.map((a) => ({
           nombre: a.nombre,
@@ -44,6 +45,7 @@ export async function exportar(db: BaseDatos, userId: string): Promise<DatosImpo
           apartado: m.apartadoId ? apartado.get(m.apartadoId)?.nombre : undefined,
           importeCent: m.importeCent,
           descripcion: opcional(m.descripcion),
+          redondeoDe: m.redondeoDeId ? posicion.get(m.redondeoDeId) : undefined,
         })),
         reasignaciones: cambios.map((c) => {
           const origen = c.origenId ? apartado.get(c.origenId) : undefined;

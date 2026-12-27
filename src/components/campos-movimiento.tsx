@@ -9,7 +9,7 @@ import clases from "./formulario.module.css";
 import { IconoCategoria } from "./icono-categoria";
 
 /** Lo que tienen en común un movimiento y uno que se repite. */
-export type DatosComunes = Omit<DatosMovimiento, "fecha" | "periodo">;
+export type DatosComunes = Omit<DatosMovimiento, "fecha" | "periodo" | "redondear">;
 
 type Clase = "gasto" | "ingreso" | "traspaso";
 const claseDe = (t: TipoMovimiento): Clase => (t === "ingreso" || t === "traspaso" ? t : "gasto");
@@ -37,9 +37,11 @@ type Props = {
   cambiar: (cambio: Partial<DatosComunes>) => void;
   importe: Ref<HTMLInputElement>;
   enfocar: boolean;
+  /** Se enseña justo después de la cuenta. */
+  trasCuenta?: React.ReactNode;
 };
 
-export function CamposMovimiento({ d, inicial, opciones, errores, cambiar, importe, enfocar }: Props) {
+export function CamposMovimiento({ d, inicial, opciones, errores, cambiar, importe, enfocar, trasCuenta }: Props) {
   const clase = claseDe(d.tipo);
   const ajeno = d.tipo === "gasto_ajeno";
 
@@ -119,6 +121,8 @@ export function CamposMovimiento({ d, inicial, opciones, errores, cambiar, impor
           ))}
         </div>
       </Grupo>
+
+      {trasCuenta}
 
       {clase === "traspaso" && (
         <Grupo titulo="Hacia" error={errores.cuentaDestinoId}>

@@ -4,6 +4,7 @@ import type { BaseDatos } from "@/db";
 import { apartados, categorias, cuentas, movimientos, tipoMovimiento } from "@/db/schema";
 import { parseImporte } from "./dinero";
 import { esFecha } from "./fechas";
+import { redondeoDe } from "./redondeo";
 
 /** Una demo no puede crecer sin límite. */
 export const MAX_MOVIMIENTOS_DEMO = 1000;
@@ -26,6 +27,8 @@ const esquema = z.object({
   ...camposComunes,
   fecha: z.string().refine(esFecha, "Elige una fecha"),
   periodo: z.string().refine((p) => esFecha(`${p}-01`), "Elige un mes"),
+  /** Apuntar también el redondeo. Solo cuenta en los gastos de una cuenta que lo tenga activado. */
+  redondear: z.boolean().default(false),
 });
 
 export type DatosMovimiento = z.input<typeof esquema>;
@@ -116,18 +119,51 @@ export async function guardarMovimiento(
     if (demo && (await db.$count(movimientos, eq(movimientos.userId, userId))) >= MAX_MOVIMIENTOS_DEMO) {
       return fallo({ general: "La demo ha llegado a su máximo de movimientos. Borra alguno para seguir." });
     }
-    const [nuevo] = await db.insert(movimientos).values({ ...valores, userId }).returning({ id: movimientos.id });
-    return { ok: true, id: nuevo.id, periodo: d.periodo };
+    const id = await db.transaction(async (tx) => {
+      const [nuevo] = await tx.insert(movimientos).values({ ...valores, userId }).returning();
+      await ajustarRedondeo(tx, nuevo, d.redondear);
+      return nuevo.id;
+    });
+    return { ok: true, id, periodo: d.periodo };
   }
-  const [cambiado] = await db
-    .update(movimientos)
-    .set(valores)
-    .where(and(eq(movimientos.userId, userId), eq(movimientos.id, movimientoId)))
-    .returning({ id: movimientos.id });
-  return cambiado ? { ok: true, id: cambiado.id, periodo: d.periodo } : fallo({ general: "Este movimiento ya no existe" });
+  return db.transaction(async (tx) => {
+    const suyo = and(eq(movimientos.userId, userId), eq(movimientos.id, movimientoId));
+    const [antes] = await tx.select().from(movimientos).where(suyo).for("update");
+    if (!antes) return fallo({ general: "Este movimiento ya no existe" });
+    if (antes.redondeoDeId) return fallo({ general: "Este redondeo se cambia desde su gasto" });
+    const [cambiado] = await tx.update(movimientos).set(valores).where(suyo).returning();
+    await ajustarRedondeo(tx, cambiado, d.redondear, antes.cuentaId);
+    return { ok: true, id: cambiado.id, periodo: d.periodo };
+  });
 }
 
-/** Devuelve el mes del movimiento borrado, o null si no existía. */
+/** Crea, corrige o quita el traspaso que redondea un gasto recién guardado. */
+async function ajustarRedondeo(tx: BaseDatos, gasto: typeof movimientos.$inferSelect, redondear: boolean, cuentaAnterior = gasto.cuentaId) {
+  const suyo = and(eq(movimientos.userId, gasto.userId), eq(movimientos.redondeoDeId, gasto.id));
+  const [actual] = await tx.select().from(movimientos).where(suyo);
+  if (!actual && !redondear) return;
+  const [cuenta] = await tx
+    .select({ destinoId: cuentas.redondeoDestinoId })
+    .from(cuentas)
+    .where(and(eq(cuentas.userId, gasto.userId), eq(cuentas.id, gasto.cuentaId)));
+  // El que ya existe conserva su destino, aunque después se haya cambiado en la cuenta.
+  const destinoId = actual && cuentaAnterior === gasto.cuentaId ? actual.cuentaDestinoId : cuenta?.destinoId;
+  if (!redondear || !destinoId || !gasto.tipo.startsWith("gasto")) {
+    if (actual) await tx.delete(movimientos).where(suyo);
+    return;
+  }
+  const valores = {
+    fecha: gasto.fecha,
+    periodo: gasto.periodo,
+    cuentaId: gasto.cuentaId,
+    cuentaDestinoId: destinoId,
+    importeCent: redondeoDe(gasto.importeCent),
+  };
+  if (actual) await tx.update(movimientos).set(valores).where(suyo);
+  else await tx.insert(movimientos).values({ ...valores, userId: gasto.userId, tipo: "traspaso", descripcion: "Redondeo", redondeoDeId: gasto.id });
+}
+
+/** Devuelve el mes del movimiento borrado, o null si no existía. Su redondeo se borra con él. */
 export async function borrarMovimiento(db: BaseDatos, userId: string, movimientoId: number) {
   const [borrado] = await db
     .delete(movimientos)

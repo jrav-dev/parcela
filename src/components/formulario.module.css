@@ -129,5 +129,6 @@
 
   .acciones > * {
     flex: 1;
+    padding-inline: 12px;
   }
 }

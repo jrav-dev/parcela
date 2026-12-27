@@ -9,21 +9,23 @@ import { TIPOS_CUENTA } from "@/lib/tipos-cuenta";
 import { useGuardado } from "./usar-guardado";
 import { Confirmar, Formulario, Ventana } from "./ventana";
 
-type Cuenta = { id: number; nombre: string; tipo: TipoCuenta; saldoInicialCent: number; activa: boolean };
+type Cuenta = { id: number; nombre: string; tipo: TipoCuenta; saldoInicialCent: number; activa: boolean; redondeoDestinoId: number | null };
+/** Las cuentas en uso, para elegir a cuál va el redondeo. */
+type Otras = { id: number; nombre: string }[];
 
-export function NuevaCuenta({ texto = "Nueva cuenta" }: { texto?: string }) {
+export function NuevaCuenta({ texto = "Nueva cuenta", otras = [] }: { texto?: string; otras?: Otras }) {
   const [abierta, setAbierta] = useState(false);
   return (
     <>
       <Button leftSection={<IconPlus size={18} aria-hidden />} onClick={() => setAbierta(true)}>{texto}</Button>
       <Ventana abierta={abierta} cerrar={() => setAbierta(false)} titulo="Nueva cuenta">
-        <FormularioCuenta cuenta={null} alTerminar={() => setAbierta(false)} />
+        <FormularioCuenta cuenta={null} otras={otras} alTerminar={() => setAbierta(false)} />
       </Ventana>
     </>
   );
 }
 
-export function MenuCuenta({ cuenta }: { cuenta: Cuenta }) {
+export function MenuCuenta({ cuenta, otras }: { cuenta: Cuenta; otras: Otras }) {
   const [ventana, setVentana] = useState<"editar" | "archivar" | "borrar" | null>(null);
   const { enviando, guardar } = useGuardado();
   const cerrar = () => setVentana(null);
@@ -48,7 +50,7 @@ export function MenuCuenta({ cuenta }: { cuenta: Cuenta }) {
         </Menu.Dropdown>
       </Menu>
       <Ventana abierta={ventana === "editar"} cerrar={cerrar} titulo="Editar cuenta">
-        <FormularioCuenta cuenta={cuenta} alTerminar={cerrar} />
+        <FormularioCuenta cuenta={cuenta} otras={otras.filter((c) => c.id !== cuenta.id)} alTerminar={cerrar} />
       </Ventana>
       <Ventana abierta={ventana === "archivar"} cerrar={cerrar} titulo={`¿Archivar ${cuenta.nombre}?`}>
         <Confirmar
@@ -75,12 +77,13 @@ export function MenuCuenta({ cuenta }: { cuenta: Cuenta }) {
   );
 }
 
-function FormularioCuenta({ cuenta, alTerminar }: { cuenta: Cuenta | null; alTerminar: () => void }) {
+function FormularioCuenta({ cuenta, otras, alTerminar }: { cuenta: Cuenta | null; otras: Otras; alTerminar: () => void }) {
   const { errores, enviando, guardar } = useGuardado();
   const [d, setD] = useState({
     nombre: cuenta?.nombre ?? "",
     tipo: cuenta?.tipo ?? ("corriente" as TipoCuenta),
     saldoInicial: cuenta?.saldoInicialCent ? (cuenta.saldoInicialCent / 100).toFixed(2).replace(".", ",") : "",
+    redondeoDestinoId: cuenta?.redondeoDestinoId ?? null,
   });
   return (
     <Formulario
@@ -103,6 +106,14 @@ function FormularioCuenta({ cuenta, alTerminar }: { cuenta: Cuenta | null; alTer
         rightSection="€" maxLength={15}
         value={d.saldoInicial} onChange={(e) => setD({ ...d, saldoInicial: e.target.value })} error={errores.saldoInicial}
       />
+      {otras.length > 0 && (
+        <Select
+          size="md" label="Redondear los gastos" allowDeselect={false} error={errores.redondeoDestinoId}
+          description="Si tu banco redondea cada compra al siguiente euro y guarda la diferencia en otra cuenta."
+          data={[{ value: "", label: "No redondear" }, ...otras.map((c) => ({ value: String(c.id), label: `Hacia ${c.nombre}` }))]}
+          value={String(d.redondeoDestinoId ?? "")} onChange={(v) => setD({ ...d, redondeoDestinoId: Number(v) || null })}
+        />
+      )}
     </Formulario>
   );
 }

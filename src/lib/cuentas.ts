@@ -54,6 +54,7 @@ const esquemaCuenta = z.object({
   nombre,
   tipo: z.enum(tipoCuenta.enumValues, "Elige un tipo"),
   saldoInicial: z.string().max(30, "Importe no válido"),
+  redondeoDestinoId: idOpcional.default(null),
 });
 export type DatosCuenta = z.input<typeof esquemaCuenta>;
 
@@ -71,10 +72,14 @@ export async function guardarCuenta(db: BaseDatos, userId: string, id: number | 
   const valores = { ...datos, saldoInicialCent: negativo && cent ? -cent : cent };
 
   const otras = await db
-    .select({ id: cuentas.id, nombre: cuentas.nombre })
+    .select({ id: cuentas.id, nombre: cuentas.nombre, activa: cuentas.activa })
     .from(cuentas)
     .where(and(eq(cuentas.userId, userId), id ? ne(cuentas.id, id) : undefined));
   if (otras.some((c) => c.nombre.toLowerCase() === datos.nombre.toLowerCase())) return fallo({ nombre: "Ya tienes una cuenta con ese nombre" });
+
+  if (datos.redondeoDestinoId && !otras.some((c) => c.id === datos.redondeoDestinoId && c.activa)) {
+    return fallo({ redondeoDestinoId: "Elige otra cuenta que esté en uso" });
+  }
 
   if (id === null) {
     if (otras.length >= MAX_CUENTAS) return fallo({ general: "Has llegado al máximo de cuentas" });
@@ -89,6 +94,11 @@ export async function guardarCuenta(db: BaseDatos, userId: string, id: number | 
   return cambiada ? { ok: true, id } : NO_EXISTE;
 }
 
+/** Las cuentas que redondeaban hacia esta dejan de hacerlo. */
+async function quitarRedondeosA(tx: BaseDatos, userId: string, id: number) {
+  await tx.update(cuentas).set({ redondeoDestinoId: null }).where(and(eq(cuentas.userId, userId), eq(cuentas.redondeoDestinoId, id)));
+}
+
 /** Archivar esconde una cuenta que ya no se usa. Tiene que estar a cero, para que el total no cambie sin querer. */
 export async function archivarCuenta(db: BaseDatos, userId: string, id: number, archivar: boolean): Promise<ResultadoCuenta> {
   return db.transaction(async (tx) => {
@@ -97,6 +107,7 @@ export async function archivarCuenta(db: BaseDatos, userId: string, id: number, 
       return fallo({ general: "Para archivarla tiene que estar a cero, apartados incluidos. Traspasa antes el dinero a otra cuenta." });
     }
     if (archivar) {
+      await quitarRedondeosA(tx, userId, id);
       // Nada debe seguir apuntándose en una cuenta archivada.
       await tx
         .update(repetidos)
@@ -120,6 +131,7 @@ export async function borrarCuenta(db: BaseDatos, userId: string, id: number): P
     if (a) return fallo({ general: "Tiene apartados. Bórralos antes." });
     const suyos = and(eq(repetidos.userId, userId), or(eq(repetidos.cuentaId, id), eq(repetidos.cuentaDestinoId, id)));
     if (await tx.$count(repetidos, suyos)) return fallo({ general: "Tiene movimientos repetidos. Bórralos o cámbialos de cuenta antes." });
+    await quitarRedondeosA(tx, userId, id);
     await tx.delete(cuentas).where(and(eq(cuentas.userId, userId), eq(cuentas.id, id)));
     return { ok: true, id };
   });

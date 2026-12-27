@@ -35,6 +35,7 @@ export async function getSaldos(db: BaseDatos, userId: string) {
     tipo: c.tipo,
     saldoInicialCent: c.saldoInicialCent,
     activa: c.activa,
+    redondeoDestinoId: c.redondeoDestinoId,
     saldoCent: c.saldoInicialCent + (efecto.get(c.id) ?? 0),
   }));
 }
@@ -247,11 +248,17 @@ export async function getMovimiento(db: BaseDatos, userId: string, id: number) {
   return m;
 }
 
+/** El traspaso que redondea un gasto, si lo tiene. */
+export async function getRedondeo(db: BaseDatos, userId: string, gastoId: number) {
+  const [r] = await db.select().from(movimientos).where(and(eq(movimientos.userId, userId), eq(movimientos.redondeoDeId, gastoId)));
+  return r;
+}
+
 /** Lo que se puede elegir en el formulario y en los filtros. */
 export async function getOpciones(db: BaseDatos, userId: string) {
   const [listaCuentas, listaCategorias, listaApartados] = await Promise.all([
     db
-      .select({ id: cuentas.id, nombre: cuentas.nombre, activa: cuentas.activa })
+      .select({ id: cuentas.id, nombre: cuentas.nombre, activa: cuentas.activa, redondeoDestinoId: cuentas.redondeoDestinoId })
       .from(cuentas)
       .where(eq(cuentas.userId, userId))
       .orderBy(asc(cuentas.orden), asc(cuentas.id)),

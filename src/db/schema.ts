@@ -129,10 +129,14 @@ export const cuentas = pgTable(
     saldoInicialCent: integer("saldo_inicial_cent").notNull().default(0),
     orden: integer("orden").notNull().default(0),
     activa: boolean("activa").notNull().default(true),
+    // Cuenta a la que va el redondeo de cada gasto, si el banco lo hace.
+    redondeoDestinoId: integer("redondeo_destino_id"),
   },
   (t) => [
     unique("cuentas_user_id_id").on(t.userId, t.id),
     unique("cuentas_user_id_nombre").on(t.userId, t.nombre),
+    foreignKey({ name: "cuentas_redondeo_fk", columns: [t.userId, t.redondeoDestinoId], foreignColumns: [t.userId, t.id] }),
+    check("redondeo_a_otra_cuenta", sql`${t.redondeoDestinoId} IS DISTINCT FROM ${t.id}`),
   ],
 );
 
@@ -193,9 +197,19 @@ export const movimientos = pgTable(
     apartadoId: integer("apartado_id"),
     importeCent: integer("importe_cent").notNull(),
     descripcion: text("descripcion"),
+    // En un traspaso de redondeo, el gasto del que sale: cambia y se borra con él.
+    redondeoDeId: integer("redondeo_de_id"),
     createdAt: creado(),
   },
   (t) => [
+    unique("movimientos_user_id_id").on(t.userId, t.id),
+    unique("movimientos_un_redondeo").on(t.redondeoDeId),
+    foreignKey({
+      name: "movimientos_redondeo_fk",
+      columns: [t.userId, t.redondeoDeId],
+      foreignColumns: [t.userId, t.id],
+    }).onDelete("cascade"),
+    check("redondeo_es_traspaso", sql`${t.redondeoDeId} IS NULL OR ${t.tipo} = 'traspaso'`),
     index("movimientos_user_periodo_idx").on(t.userId, t.periodo),
     index("movimientos_user_fecha_idx").on(t.userId, t.fecha),
     foreignKey({

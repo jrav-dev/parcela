@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { BaseDatos } from "@/db";
 import {
@@ -23,7 +23,7 @@ const periodo = z.string().refine((p) => esFecha(`${p}-01`), "Mes no válido, se
 
 /** Formato del fichero. Los importes van en céntimos y las relaciones, por nombre. */
 export const esquemaImportacion = z.strictObject({
-  cuentas: z.array(z.strictObject({ nombre, tipo: z.enum(tipoCuenta.enumValues), saldoInicialCent: cent, activa: z.boolean().default(true) })).min(1),
+  cuentas: z.array(z.strictObject({ nombre, tipo: z.enum(tipoCuenta.enumValues), saldoInicialCent: cent, activa: z.boolean().default(true), redondeo: nombre.optional() })).min(1),
   categorias: z.array(
     z.strictObject({
       nombre,
@@ -46,6 +46,8 @@ export const esquemaImportacion = z.strictObject({
       apartado: nombre.optional(),
       importeCent: cent.positive(),
       descripcion: z.string().trim().max(200).optional(),
+      /** En un traspaso de redondeo, el puesto de su gasto en esta lista, empezando por 1. */
+      redondeoDe: z.number().int().positive().optional(),
     }),
   ),
   /** Cambios de reparto dentro de una cuenta. Sin origen o sin destino, ese extremo es «libre». */
@@ -126,7 +128,7 @@ export async function importar(db: BaseDatos, userId: string, entrada: unknown, 
         (
           await tx
             .insert(cuentas)
-            .values(datos.cuentas.map((c, orden) => ({ ...c, userId, orden })))
+            .values(datos.cuentas.map(({ nombre, tipo, saldoInicialCent, activa }, orden) => ({ nombre, tipo, saldoInicialCent, activa, userId, orden })))
             .returning({ id: cuentas.id, nombre: cuentas.nombre })
         ).map((c) => [c.nombre, c.id]),
       );
@@ -143,6 +145,11 @@ export async function importar(db: BaseDatos, userId: string, entrada: unknown, 
         if (!id) problemas.push(`${donde}: no existe la cuenta «${n}»`);
         return id ?? 0;
       };
+      for (const c of datos.cuentas.filter((x) => x.redondeo)) {
+        const destinoId = cuentaDe(c.redondeo!, `Redondeo de ${c.nombre}`);
+        if (c.redondeo === c.nombre) problemas.push(`Redondeo de ${c.nombre}: tiene que ir a otra cuenta`);
+        else if (destinoId) await tx.update(cuentas).set({ redondeoDestinoId: destinoId }).where(eq(cuentas.id, idCuenta.get(c.nombre)!));
+      }
       const filasApartado = datos.apartados.map(({ cuenta, ...a }, orden) => ({ ...a, userId, orden, cuentaId: cuentaDe(cuenta, `Apartado ${a.nombre}`) }));
       if (problemas.length) throw new ErrorImportacion(problemas);
       const listaApartados = filasApartado.length
@@ -181,6 +188,13 @@ export async function importar(db: BaseDatos, userId: string, entrada: unknown, 
         importeCent: m.importeCent,
         descripcion: m.descripcion || null,
       }));
+      const redondeos = datos.movimientos.flatMap((m, i) => (m.redondeoDe ? [{ i, gasto: m.redondeoDe - 1 }] : []));
+      for (const { i, gasto } of redondeos) {
+        const donde = `Movimiento ${i + 1}: redondeoDe`;
+        if (datos.movimientos[i].tipo !== "traspaso") problemas.push(`${donde} solo vale en un traspaso`);
+        if (!datos.movimientos[gasto]?.tipo.startsWith("gasto")) problemas.push(`${donde} no apunta a un gasto`);
+        if (redondeos.some((r) => r.gasto === gasto && r.i < i)) problemas.push(`${donde} repite un gasto que ya tiene redondeo`);
+      }
       const filasRepetido = datos.repetidos.map(({ resueltos, cuenta, destino, categoria, apartado, ...x }, i) => ({
         resueltos,
         fila: { ...x, ...relacionar({ tipo: x.tipo, cuenta, destino, categoria, apartado }, `Repetido ${i + 1} (${x.importeCent / 100} €)`), descripcion: x.descripcion || null },
@@ -203,7 +217,15 @@ export async function importar(db: BaseDatos, userId: string, entrada: unknown, 
       if (problemas.length) throw new ErrorImportacion(problemas);
       if (filasCambio.length) await tx.insert(reasignaciones).values(filasCambio);
 
-      for (let i = 0; i < filas.length; i += 500) await tx.insert(movimientos).values(filas.slice(i, i + 500));
+      const ids: number[] = [];
+      for (let i = 0; i < filas.length; i += 500) {
+        ids.push(...(await tx.insert(movimientos).values(filas.slice(i, i + 500)).returning({ id: movimientos.id })).map((m) => m.id));
+      }
+      if (redondeos.length) {
+        // Todos en una consulta: puede haber cientos.
+        const pares = sql.join(redondeos.map((r) => sql`(${ids[r.i]}::int, ${ids[r.gasto]}::int)`), sql`, `);
+        await tx.execute(sql`UPDATE movimientos SET redondeo_de_id = v.gasto FROM (VALUES ${pares}) AS v(id, gasto) WHERE movimientos.id = v.id`);
+      }
 
       for (const { fila, resueltos } of filasRepetido) {
         const [{ id }] = await tx.insert(repetidos).values(fila).returning({ id: repetidos.id });

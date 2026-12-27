@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import type { BaseDatos } from "@/db";
 import {
   apartados,
@@ -83,6 +84,7 @@ export async function crearDemo(db: BaseDatos, userId: string, hoy = hoyEnEspana
     .returning({ id: cuentas.id, nombre: cuentas.nombre });
   const cta = new Map(filasCuenta.map((c) => [c.nombre, c.id]));
   const ahorro = cta.get("Ahorro")!;
+  await db.update(cuentas).set({ redondeoDestinoId: ahorro }).where(eq(cuentas.id, cta.get("Día a día")!));
 
   const filasApartado = await db
     .insert(apartados)

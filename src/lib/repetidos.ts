@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import type { BaseDatos } from "@/db";
@@ -244,7 +244,7 @@ export async function getSugerencias(db: BaseDatos, userId: string, hoy = hoyEnE
     .leftJoin(destino, and(eq(destino.id, movimientos.cuentaDestinoId), eq(destino.userId, userId)))
     .leftJoin(categorias, and(eq(categorias.id, movimientos.categoriaId), eq(categorias.userId, userId)))
     .leftJoin(apartados, and(eq(apartados.id, movimientos.apartadoId), eq(apartados.userId, userId)))
-    .where(and(eq(movimientos.userId, userId), gte(movimientos.periodo, meses[0]), inArray(movimientos.tipo, ["ingreso", "gasto_fijo", "traspaso"])))
+    .where(and(eq(movimientos.userId, userId), gte(movimientos.periodo, meses[0]), isNull(movimientos.redondeoDeId), inArray(movimientos.tipo, ["ingreso", "gasto_fijo", "traspaso"])))
     .orderBy(asc(movimientos.fecha), asc(movimientos.id));
   const existentes = await db.select().from(repetidos).where(eq(repetidos.userId, userId));
 

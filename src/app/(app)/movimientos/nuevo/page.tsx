@@ -35,6 +35,7 @@ export default async function NuevoMovimiento() {
           categoriaId: null,
           apartadoId: null,
           descripcion: "",
+          redondear: true,
         }}
       />
     </Box>
