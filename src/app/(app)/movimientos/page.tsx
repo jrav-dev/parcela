@@ -1,20 +1,19 @@
-import { Card, Divider, Group, Stack, Text, Title } from "@mantine/core";
+import { Stack, Text, Title } from "@mantine/core";
 import type { Metadata } from "next";
 import { Enlace } from "@/components/enlace";
-import { FilaMovimiento } from "@/components/fila-movimiento";
 import { Filtros } from "@/components/filtros";
+import { ListaMovimientos } from "@/components/lista-movimientos";
 import { SelectorMes } from "@/components/selector-mes";
 import { SinDatos } from "@/components/sin-datos";
 import { db } from "@/db";
+import { MAX_ELEGIDOS } from "@/lib/cambios";
 import { getMovimientos, getOpciones, getResumenMensual, type Movimiento } from "@/lib/consultas";
-import { formatConSigno, formatEuros } from "@/lib/dinero";
-import { diaLargo, elegirMes, mesLargo } from "@/lib/fechas";
+import { formatEuros } from "@/lib/dinero";
+import { elegirMes, mesLargo } from "@/lib/fechas";
 import { leerFiltros } from "@/lib/filtros-url";
 import { exigirUsuario } from "@/lib/sesion";
 
 export const metadata: Metadata = { title: "Movimientos" };
-
-const LIMITE = 300;
 
 export default async function Movimientos({ searchParams }: PageProps<"/movimientos">) {
   const { id } = await exigirUsuario();
@@ -27,10 +26,10 @@ export default async function Movimientos({ searchParams }: PageProps<"/movimien
   const encontrados = await getMovimientos(db, id, {
     ...filtro,
     periodo: todosLosMeses ? undefined : periodo,
-    limite: LIMITE + 1,
+    limite: MAX_ELEGIDOS + 1,
   });
-  const hayMas = encontrados.length > LIMITE;
-  const movimientos = encontrados.slice(0, LIMITE);
+  const hayMas = encontrados.length > MAX_ELEGIDOS;
+  const movimientos = encontrados.slice(0, MAX_ELEGIDOS);
 
   // Mirando una sola cuenta, un traspaso sí entra o sale de ella.
   const cuenta = opciones.cuentas.find((c) => c.id === filtro.cuentaId)?.nombre;
@@ -41,7 +40,11 @@ export default async function Movimientos({ searchParams }: PageProps<"/movimien
   };
   const entra = movimientos.reduce((s, m) => s + Math.max(efecto(m), 0), 0);
   const sale = movimientos.reduce((s, m) => s + Math.max(-efecto(m), 0), 0);
-  const dias = Map.groupBy(movimientos, (m) => m.fecha);
+  const dias = [...Map.groupBy(movimientos, (m) => m.fecha)].map(([fecha, lista]) => ({
+    fecha,
+    lista,
+    netoCent: lista.reduce((s, m) => s + efecto(m), 0),
+  }));
   const n = movimientos.length;
 
   const enTodos = new URLSearchParams(
@@ -59,7 +62,7 @@ export default async function Movimientos({ searchParams }: PageProps<"/movimien
         )}
         <Text c="dimmed" mt="xs" mb="lg" aria-live="polite">
           {hayMas
-            ? `Se muestran los ${LIMITE} más recientes. Filtra para ver el resto.`
+            ? `Se muestran los ${MAX_ELEGIDOS} más recientes. Filtra para ver el resto.`
             : `${n} ${n === 1 ? "movimiento" : "movimientos"}.${entra || sale ? ` Entran ${formatEuros(entra)} y salen ${formatEuros(sale)}${cuenta ? ` de ${cuenta}` : ""}.` : ""}`}
         </Text>
         <Filtros opciones={opciones} />
@@ -72,27 +75,7 @@ export default async function Movimientos({ searchParams }: PageProps<"/movimien
         </div>
       )}
 
-      {[...dias].map(([fecha, lista]) => {
-        const neto = lista.reduce((s, m) => s + efecto(m), 0);
-        return (
-          <section key={fecha}>
-            <Group justify="space-between" mb="xs">
-              <Title order={2} fz="md">{diaLargo(fecha)}{todosLosMeses && ` de ${fecha.slice(0, 4)}`}</Title>
-              {neto !== 0 && <Text size="sm" c="dimmed" className="cifra">{formatConSigno(neto)}</Text>}
-            </Group>
-            <Card p={0}>
-              <ul className="lista">
-                {lista.map((m, i) => (
-                  <li key={m.id}>
-                    {i > 0 && <Divider color="var(--linea)" />}
-                    <FilaMovimiento m={m} />
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          </section>
-        );
-      })}
+      {n > 0 && <ListaMovimientos dias={dias} opciones={opciones} conAnio={todosLosMeses} />}
     </Stack>
   );
 }

@@ -60,6 +60,9 @@ Descárgalos cuando quieras y vuelve a importarlos. La copia lleva sus propias c
 **Encuentra cualquier movimiento**<br>
 Búsqueda sin preocuparse de los acentos y filtros por mes, cuenta, tipo y categoría.
 
+**Corrige varios a la vez**<br>
+Elige los movimientos que quieras y cámbiales el tipo, la cuenta, la categoría o el apartado, o bórralos de una vez.
+
 </td>
 </tr>
 </table>

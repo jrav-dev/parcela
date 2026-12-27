@@ -3,6 +3,7 @@
 import { Group, SegmentedControl, Stack, Switch, Text } from "@mantine/core";
 import type { Ref } from "react";
 import type { TipoMovimiento } from "@/db/schema";
+import { claseDe, type Clase } from "@/lib/cambios";
 import type { Opciones } from "@/lib/consultas";
 import type { DatosMovimiento, Errores } from "@/lib/movimientos";
 import clases from "./formulario.module.css";
@@ -10,9 +11,6 @@ import { IconoCategoria } from "./icono-categoria";
 
 /** Lo que tienen en común un movimiento y uno que se repite. */
 export type DatosComunes = Omit<DatosMovimiento, "fecha" | "periodo" | "redondear">;
-
-type Clase = "gasto" | "ingreso" | "traspaso";
-const claseDe = (t: TipoMovimiento): Clase => (t === "ingreso" || t === "traspaso" ? t : "gasto");
 
 const apartadosDe = (datos: DatosComunes, inicial: DatosComunes, opciones: Opciones) =>
   opciones.apartados.filter(

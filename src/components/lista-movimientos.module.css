@@ -1,0 +1,25 @@
+/* Se queda a la vista abajo mientras se eligen movimientos. En el móvil, encima de las secciones. */
+.barra {
+  position: sticky;
+  bottom: 16px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--mantine-color-dimmed);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 14%);
+}
+
+.barra [role="status"] {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 48em) {
+  .barra {
+    bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+}

@@ -5,8 +5,18 @@ import { formatConSigno, formatEuros } from "@/lib/dinero";
 import { diaCorto, mesLargo } from "@/lib/fechas";
 import { IconoCategoria } from "./icono-categoria";
 
+type Props = { m: Movimiento; conFecha?: boolean; enApartado?: boolean };
+
+export function FilaMovimiento(props: Props) {
+  return (
+    <Link href={`/movimientos/${props.m.id}`} className="fila">
+      <ContenidoFila {...props} />
+    </Link>
+  );
+}
+
 /** `enApartado` muestra el efecto en el apartado, donde un traspaso sí suma o resta. */
-export function FilaMovimiento({ m, conFecha, enApartado }: { m: Movimiento; conFecha?: boolean; enApartado?: boolean }) {
+export function ContenidoFila({ m, conFecha, enApartado, antes }: Props & { antes?: React.ReactNode }) {
   const traspaso = m.tipo === "traspaso";
   const categoria = m.tipo === "gasto_ajeno" ? "Gasto ajeno" : m.categoria;
   const titulo = m.descripcion ?? (traspaso ? "Traspaso" : categoria ?? "Sin categoría");
@@ -19,17 +29,16 @@ export function FilaMovimiento({ m, conFecha, enApartado }: { m: Movimiento; con
   const suma = enApartado ? m.entraEnApartado : m.tipo === "ingreso";
   const neutro = traspaso && !enApartado;
   return (
-    <Link href={`/movimientos/${m.id}`} className="fila">
-      <Group wrap="nowrap" gap="md" mih={40}>
-        <IconoCategoria icono={traspaso ? "traspaso" : m.tipo === "gasto_ajeno" ? "ajeno" : m.icono} />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <Text truncate>{titulo}</Text>
-          <Text size="sm" c="dimmed" truncate>{detalle[0]?.toUpperCase() + detalle.slice(1)}</Text>
-        </div>
-        <Text fw={600} className="cifra" c={neutro ? "dimmed" : suma ? "var(--texto-positivo)" : undefined}>
-          {neutro ? formatEuros(m.importeCent) : formatConSigno(suma ? m.importeCent : -m.importeCent)}
-        </Text>
-      </Group>
-    </Link>
+    <Group wrap="nowrap" gap="md" mih={40}>
+      {antes}
+      <IconoCategoria icono={traspaso ? "traspaso" : m.tipo === "gasto_ajeno" ? "ajeno" : m.icono} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <Text truncate>{titulo}</Text>
+        <Text size="sm" c="dimmed" truncate>{detalle[0]?.toUpperCase() + detalle.slice(1)}</Text>
+      </div>
+      <Text fw={600} className="cifra" c={neutro ? "dimmed" : suma ? "var(--texto-positivo)" : undefined}>
+        {neutro ? formatEuros(m.importeCent) : formatConSigno(suma ? m.importeCent : -m.importeCent)}
+      </Text>
+    </Group>
   );
 }

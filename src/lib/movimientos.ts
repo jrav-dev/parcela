@@ -138,7 +138,7 @@ export async function guardarMovimiento(
 }
 
 /** Crea, corrige o quita el traspaso que redondea un gasto recién guardado. */
-async function ajustarRedondeo(tx: BaseDatos, gasto: typeof movimientos.$inferSelect, redondear: boolean, cuentaAnterior = gasto.cuentaId) {
+export async function ajustarRedondeo(tx: BaseDatos, gasto: typeof movimientos.$inferSelect, redondear: boolean, cuentaAnterior = gasto.cuentaId) {
   const suyo = and(eq(movimientos.userId, gasto.userId), eq(movimientos.redondeoDeId, gasto.id));
   const [actual] = await tx.select().from(movimientos).where(suyo);
   if (!actual && !redondear) return;
