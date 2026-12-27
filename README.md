@@ -15,6 +15,8 @@ Finanzas personales para saber cuánto tienes, en qué se va<br>y para qué es c
 ![Mantine 9](https://img.shields.io/badge/Mantine-9-00717a?logo=mantine&logoColor=white)
 ![Postgres](https://img.shields.io/badge/Postgres-Drizzle-8d5797?logo=postgresql&logoColor=white)
 
+**[Probar la demo →](https://miparcela.vercel.app)**
+
 [Qué hace](#qué-hace) · [Cómo está hecha](#cómo-está-hecha) · [Probarla en local](#probarla-en-local) · [Desplegarla](docs/desplegar.md)
 
 </div>
@@ -44,7 +46,7 @@ Propone la cuenta que más usas y deduce si el gasto es fijo o variable. Se inst
 <td width="50%" valign="top">
 
 **Se prueba sin registro**<br>
-Un clic crea una demo privada con un año de datos inventados. Se borra a las 24 horas.
+[Un clic](https://miparcela.vercel.app) crea una demo privada con un año de datos inventados. Se borra a las 24 horas.
 
 **Tus datos son tuyos**<br>
 Descárgalos cuando quieras y vuelve a importarlos. La copia lleva sus propias comprobaciones.
