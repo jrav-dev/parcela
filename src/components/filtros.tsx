@@ -1,6 +1,6 @@
 "use client";
 
-import { ActionIcon, Button, CloseButton, Group, Select, Switch, TextInput } from "@mantine/core";
+import { ActionIcon, Button, CloseButton, Group, SegmentedControl, Select, TextInput } from "@mantine/core";
 import { useDebouncedCallback } from "@mantine/hooks";
 import { IconAdjustmentsHorizontal, IconSearch } from "@tabler/icons-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -8,15 +8,24 @@ import { useState, useTransition } from "react";
 import type { Opciones } from "@/lib/consultas";
 import clases from "./filtros.module.css";
 
-const CLAVES = ["q", "tipo", "cuenta", "categoria", "todo"];
+const CLAVES = ["q", "tipo", "cuenta", "categoria"];
 
-export function Filtros({ opciones }: { opciones: Opciones }) {
+type Props = {
+  opciones: Opciones;
+  /** Año que se está viendo o al que pertenece el mes. */
+  anio: number;
+  /** Mes al que se vuelve desde un año o desde todos los meses. */
+  mes: string;
+};
+
+export function Filtros({ opciones, anio, mes }: Props) {
   const router = useRouter();
   const ruta = usePathname();
   const sp = useSearchParams();
   const [texto, setTexto] = useState(sp.get("q") ?? "");
   const activos = CLAVES.filter((k) => k !== "q" && sp.get(k)).length;
-  const [abiertos, setAbiertos] = useState(activos > 0);
+  const alcance = sp.get("todo") === "1" ? "todo" : sp.get("anio") ? "anio" : "mes";
+  const [abiertos, setAbiertos] = useState(activos > 0 || alcance !== "mes");
   const [cargando, navegar] = useTransition();
 
   function aplicar(cambios: Record<string, string | null>) {
@@ -26,6 +35,7 @@ export function Filtros({ opciones }: { opciones: Opciones }) {
       if (v) p.set(k, v);
       else p.delete(k);
     }
+    p.delete("tandas");
     navegar(() => router.replace(p.size ? `${ruta}?${p}` : ruta, { scroll: false }));
   }
   const buscar = useDebouncedCallback((q: string) => aplicar({ q: q.trim() || null }), 300);
@@ -113,10 +123,15 @@ export function Filtros({ opciones }: { opciones: Opciones }) {
           onChange={(v) => aplicar({ categoria: v })}
           data={[{ value: "ninguna", label: "Sin categoría" }, ...grupos]}
         />
-        <Switch
-          label="Todos los meses"
-          checked={sp.get("todo") === "1"}
-          onChange={(e) => aplicar({ todo: e.currentTarget.checked ? "1" : null })}
+        <SegmentedControl
+          aria-label="Qué meses se ven"
+          value={alcance}
+          onChange={(v) => aplicar({ todo: v === "todo" ? "1" : null, anio: v === "anio" ? String(anio) : null, mes })}
+          data={[
+            { value: "mes", label: "Un mes" },
+            { value: "anio", label: `Todo ${anio}` },
+            { value: "todo", label: "Todos" },
+          ]}
         />
         {CLAVES.some((k) => sp.get(k)) && (
           <Button

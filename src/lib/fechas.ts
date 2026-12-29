@@ -31,10 +31,23 @@ export const diaLargo = (fecha: string) => {
 };
 export const diaCorto = (fecha: string) => dia.format(new Date(fecha));
 
-/** El mes pedido en la URL si existe entre los disponibles; si no, el último. */
-export function elegirMes(pedido: string | string[] | undefined, disponibles: string[]) {
-  return typeof pedido === "string" && disponibles.includes(pedido) ? pedido : disponibles.at(-1);
+/** El mes pedido en la URL si existe entre los disponibles; si no, el actual o, si no está, el último. */
+export function elegirMes(pedido: string | string[] | undefined, disponibles: string[], actual: string) {
+  if (typeof pedido === "string" && disponibles.includes(pedido)) return pedido;
+  return disponibles.includes(actual) ? actual : disponibles.at(-1);
 }
+
+/** Todos los meses seguidos desde el primero hasta el más tardío de los otros dos. */
+export function mesesEntre(primero: string, ...otros: (string | null)[]) {
+  const fin = otros.reduce<string>((a, b) => (b && b > a ? b : a), primero);
+  const meses = [primero];
+  while (meses.at(-1)! < fin) meses.push(sumarMeses(meses.at(-1)!, 1));
+  return meses;
+}
+
+/** Los meses que se pueden mirar: desde el primero con datos hasta el actual, o más si hay algo apuntado. */
+export const mesesVisibles = (conDatos: string[], actual: string) =>
+  conDatos.length ? mesesEntre(conDatos[0], conDatos.at(-1)!, actual) : [];
 
 /** "YYYY-MM-DD" de un día que existe (el 30 de febrero no) y de este siglo. */
 export function esFecha(texto: string) {

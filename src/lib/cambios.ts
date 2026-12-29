@@ -3,8 +3,8 @@ import type { Opciones } from "./consultas";
 
 // Sin acceso a la base de datos: lo usan el servidor y la ventana de cambios.
 
-/** Los movimientos que se pueden ver, y por tanto elegir, a la vez. */
-export const MAX_ELEGIDOS = 300;
+/** Los movimientos que se pueden cambiar o borrar a la vez. */
+export const MAX_ELEGIDOS = 1000;
 
 export type Clase = "gasto" | "ingreso" | "traspaso";
 export const claseDe = (t: TipoMovimiento): Clase => (t === "ingreso" || t === "traspaso" ? t : "gasto");

@@ -42,6 +42,9 @@ Cada categoría enseña lo que llevas gastado y resalta lo que pasa de lo habitu
 **Mira lo que ahorra cada cuenta**<br>
 Ves lo que llevas este mes frente al mismo día del mes pasado, y lo que quedó en cada uno de los anteriores.
 
+**Mira el año entero**<br>
+Lo que has ahorrado, con cuánto empezaste y en qué se ha ido, frente al año pasado en las mismas fechas.
+
 **Lo que se repite, se apunta solo**<br>
 Detecta tus gastos fijos y los apunta cada mes, o te pregunta antes si el importe cambia. En el panel ves lo que falta por pagar.
 

@@ -6,7 +6,8 @@ import { useState } from "react";
 import type { Comparacion } from "@/lib/ahorro";
 import { topeDeBarras } from "@/lib/barras";
 import { formatConSigno, formatEurosRedondos } from "@/lib/dinero";
-import { mesCorto, mesLargo } from "@/lib/fechas";
+import { mesLargo } from "@/lib/fechas";
+import { ejeDeMeses } from "./marca-mes";
 
 /** Eje en euros que siempre incluye el 0: sin él, las barras no se podrían comparar. */
 const eje = (valores: (number | null)[]) => ({
@@ -58,7 +59,6 @@ export function GraficoAhorro({ meses, conTraspasos, titulo }: { meses: Mes[]; c
   const tope = topeDeBarras(reales);
   const datos = meses.map((m, i) => ({
     periodo: m.periodo,
-    mes: mesCorto(m.periodo),
     real: reales[i],
     barra: tope === null ? reales[i] : Math.max(-tope, Math.min(tope, reales[i])),
   }));
@@ -80,7 +80,8 @@ export function GraficoAhorro({ meses, conTraspasos, titulo }: { meses: Mes[]; c
         <BarChart
           h={260}
           data={datos}
-          dataKey="mes"
+          dataKey="periodo"
+          xAxisProps={ejeDeMeses}
           series={[{ name: "barra", color: "var(--linea-actual)" }]}
           getBarColor={(valor) => (valor < 0 ? "var(--barra-negativa)" : "var(--linea-actual)")}
           maxBarWidth={32}

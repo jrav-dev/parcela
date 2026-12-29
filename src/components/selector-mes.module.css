@@ -1,0 +1,45 @@
+.titulo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-inline: -8px;
+  padding-inline: 8px;
+  border-radius: 8px;
+  font: inherit;
+  text-align: left;
+}
+
+.titulo:hover {
+  background: color-mix(in srgb, var(--neutro) 35%, transparent);
+}
+
+.meses {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.mes {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+
+a.mes:hover {
+  background: color-mix(in srgb, var(--neutro) 35%, transparent);
+}
+
+span.mes {
+  color: var(--mantine-color-dimmed);
+  opacity: 0.5;
+}
+
+.mes[aria-current] {
+  box-shadow: inset 0 0 0 2px var(--marca);
+  font-weight: 650;
+}

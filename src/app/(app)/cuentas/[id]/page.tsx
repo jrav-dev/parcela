@@ -32,7 +32,7 @@ export default async function AhorroCuenta({ params, searchParams }: PageProps<"
   const conExtra = cuentaId !== null;
   const meses = mesesSeguidos(dias, cuenta && !cuenta.activa ? null : mesActual);
   // Con la nómina adelantada ya hay datos del mes que viene, pero interesa el que está en marcha.
-  const periodo = elegirMes(pedido, meses.includes(mesActual) ? [...meses, mesActual] : meses);
+  const periodo = elegirMes(pedido, meses, mesActual);
   const saldoCent = cuenta ? cuenta.saldoCent : saldos.reduce((s, c) => s + c.saldoCent, 0);
   const visibles = saldos.filter((c) => c.activa || c.id === cuentaId);
 

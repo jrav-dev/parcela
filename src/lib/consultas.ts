@@ -1,4 +1,4 @@
-import { and, asc, between, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, between, desc, eq, inArray, isNull, ne, or, sql, type SQLWrapper } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { BaseDatos } from "@/db";
 import { apartados, categorias, cuentas, movimientos, reasignaciones } from "@/db/schema";
@@ -6,7 +6,7 @@ import { sumarMeses } from "./fechas";
 
 // Regla de este módulo: toda consulta recibe el usuario y filtra por él.
 
-const suma = (expr: ReturnType<typeof sql>) => sql<number>`COALESCE(SUM(${expr}), 0)`.mapWith(Number);
+export const suma = (expr: SQLWrapper) => sql<number>`COALESCE(SUM(${expr}), 0)`.mapWith(Number);
 
 /** Saldo = inicial + ingresos − gastos − traspasos que salen + traspasos que entran. */
 export async function getSaldos(db: BaseDatos, userId: string) {
@@ -118,6 +118,7 @@ export async function getApartados(db: BaseDatos, userId: string) {
 
 export type FiltroMovimientos = {
   periodo?: string;
+  anio?: number;
   apartadoId?: number;
   cuentaId?: number;
   categoriaId?: number | "ninguna";
@@ -169,6 +170,7 @@ export async function getMovimientos(
       and(
         eq(movimientos.userId, userId),
         filtro.periodo ? eq(movimientos.periodo, filtro.periodo) : undefined,
+        filtro.anio ? between(movimientos.periodo, `${filtro.anio}-01`, `${filtro.anio}-12`) : undefined,
         filtro.apartadoId ? eq(movimientos.apartadoId, filtro.apartadoId) : undefined,
         filtro.cuentaId
           ? or(eq(movimientos.cuentaId, filtro.cuentaId), eq(movimientos.cuentaDestinoId, filtro.cuentaId))

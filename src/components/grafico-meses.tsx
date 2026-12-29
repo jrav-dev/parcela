@@ -2,7 +2,8 @@
 
 import { CompositeChart } from "@mantine/charts";
 import { formatEuros, formatEurosRedondos } from "@/lib/dinero";
-import { mesCorto } from "@/lib/fechas";
+import { mesLargo } from "@/lib/fechas";
+import { ejeDeMeses } from "./marca-mes";
 
 type Mes = { periodo: string; ingresosCent: number; fijosCent: number; variablesCent: number; ajenosCent: number };
 
@@ -11,8 +12,10 @@ export function GraficoMeses({ datos }: { datos: Mes[] }) {
   return (
     <CompositeChart
       h={300}
-      data={datos.map((d) => ({ ...d, mes: mesCorto(d.periodo) }))}
-      dataKey="mes"
+      data={datos}
+      dataKey="periodo"
+      xAxisProps={ejeDeMeses}
+      tooltipProps={{ labelFormatter: (periodo) => mesLargo(String(periodo)) }}
       series={[
         { name: "fijosCent", label: "Gastos fijos", color: "var(--barra-1)", type: "bar" },
         { name: "variablesCent", label: "Variables", color: "var(--barra-2)", type: "bar" },

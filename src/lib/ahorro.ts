@@ -1,7 +1,7 @@
 import { and, asc, eq, ne, or, sql } from "drizzle-orm";
 import type { BaseDatos } from "@/db";
 import { categorias, movimientos } from "@/db/schema";
-import { sumarMeses } from "./fechas";
+import { mesesEntre, sumarMeses } from "./fechas";
 
 /** Lo que pasó en un día y cuenta para un mes. Los gastos van en negativo; los traspasos, con su signo. */
 export type DiaDeCuenta = {
@@ -50,10 +50,10 @@ export async function getDias(db: BaseDatos, userId: string, cuentaId: number | 
     .orderBy(asc(movimientos.periodo), asc(movimientos.fecha));
 }
 
-const diasDelMes = (periodo: string) => Number(new Date(Date.parse(`${sumarMeses(periodo, 1)}-01`) - 1).toISOString().slice(8, 10));
+export const diasDelMes = (periodo: string) => Number(new Date(Date.parse(`${sumarMeses(periodo, 1)}-01`) - 1).toISOString().slice(8, 10));
 
 /** Día del mes en el que se nota un movimiento: la nómina del 30 anterior está desde el día 1. */
-function diaDe(d: DiaDeCuenta) {
+export function diaDe(d: { periodo: string; fecha: string }) {
   const mes = d.fecha.slice(0, 7);
   if (mes < d.periodo) return 1;
   return mes > d.periodo ? diasDelMes(d.periodo) : Number(d.fecha.slice(8));
@@ -74,11 +74,7 @@ function sumar(dias: DiaDeCuenta[], conExtra: boolean): Desglose {
 /** Todos los meses desde el primero con datos, aunque alguno no tenga movimientos. */
 export function mesesSeguidos(dias: DiaDeCuenta[], hasta: string | null) {
   if (!dias.length) return [];
-  const ultimo = dias.at(-1)!.periodo;
-  const fin = hasta && hasta > ultimo ? hasta : ultimo;
-  const meses = [dias[0].periodo];
-  while (meses.at(-1)! < fin) meses.push(sumarMeses(meses.at(-1)!, 1));
-  return meses;
+  return mesesEntre(dias[0].periodo, hasta, dias.at(-1)!.periodo);
 }
 
 /** Lo que quedó cada mes. `conExtra`: si los ingresos extraordinarios cuentan. */
