@@ -22,7 +22,12 @@ export function Entrar({ conGitHub, rechazado }: { conGitHub: boolean; rechazado
   async function demo() {
     setCargando("demo");
     setError(null);
-    const r = await authCliente.signIn.anonymous().catch(() => null);
+    let r = await authCliente.signIn.anonymous().catch(() => null);
+    // La sesión de una demo caducada impide abrir otra: se cierra y se vuelve a pedir.
+    if (r?.error?.code === "ANONYMOUS_USERS_CANNOT_SIGN_IN_AGAIN_ANONYMOUSLY") {
+      await authCliente.signOut().catch(() => null);
+      r = await authCliente.signIn.anonymous().catch(() => null);
+    }
     if (!r || r.error) {
       setError(mensajeDemo(r?.error?.status ?? 0, r?.error?.code));
       setCargando(null);
