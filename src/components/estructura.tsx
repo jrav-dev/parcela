@@ -1,7 +1,7 @@
 "use client";
 
 import { AppShell, Avatar, Box, Button, Container, Group, Menu, Stack, Text, UnstyledButton, useComputedColorScheme, useMantineColorScheme } from "@mantine/core";
-import { IconLayoutDashboard, IconBuildingBank, IconCalendarRepeat, IconDownload, IconList, IconLogout, IconMoon, IconPigMoney, IconPlus, IconSelector, IconSun } from "@tabler/icons-react";
+import { IconLayoutDashboard, IconBuildingBank, IconCalendarRepeat, IconDownload, IconList, IconLogout, IconMoon, IconPigMoney, IconPlus, IconSelector, IconSettings, IconSun } from "@tabler/icons-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -16,6 +16,7 @@ const SECCIONES = [
   { href: "/repetidos", nombre: "Repetidos", Icono: IconCalendarRepeat, enMenu: true },
   { href: "/apartados", nombre: "Apartados", Icono: IconPigMoney },
   { href: "/cuentas", nombre: "Cuentas", Icono: IconBuildingBank },
+  { href: "/ajustes", nombre: "Ajustes", Icono: IconSettings, enMenu: true },
 ];
 
 type Props = { nombre: string; imagen: string | null; avisoDemo: string | null; children: React.ReactNode };

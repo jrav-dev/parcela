@@ -59,7 +59,7 @@ export function CamposMovimiento({ d, inicial, opciones, errores, cambiar, impor
     const cambio: Partial<DatosComunes> = { categoriaId };
     if (c && c.grupo !== "ingreso") cambio.tipo = c.grupo;
     // Los intereses tienen su propio apartado, si la cuenta lo tiene.
-    if (c?.icono === "intereses" && !d.apartadoId) {
+    if (c?.grupo === "ingreso" && c.icono === "intereses" && !d.apartadoId) {
       cambio.apartadoId = apartados.find((a) => a.recibeIntereses && !a.cerrado)?.id ?? null;
     }
     cambiar(cambio);
@@ -204,10 +204,11 @@ export function Grupo({ titulo, ayuda, error, children }: { titulo: string; ayud
   );
 }
 
-export function Opcion({ grupo, marcada, alMarcar, children }: { grupo: string; marcada: boolean; alMarcar: () => void; children: React.ReactNode }) {
+/** `nombre` es para las opciones que solo enseñan un icono. */
+export function Opcion({ grupo, nombre, marcada, alMarcar, children }: { grupo: string; nombre?: string; marcada: boolean; alMarcar: () => void; children: React.ReactNode }) {
   return (
-    <label className={clases.opcion}>
-      <input type="radio" name={grupo} checked={marcada} onChange={alMarcar} />
+    <label className={clases.opcion} title={nombre}>
+      <input type="radio" name={grupo} aria-label={nombre} checked={marcada} onChange={alMarcar} />
       {children}
     </label>
   );

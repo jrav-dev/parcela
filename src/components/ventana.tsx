@@ -13,9 +13,9 @@ export function Ventana({ abierta, cerrar, titulo, children }: { abierta: boolea
   );
 }
 
-type FormularioProps = { alEnviar: () => void; enviando: boolean; boton: string; error?: string; children: React.ReactNode };
+type FormularioProps = { alEnviar: () => void; enviando: boolean; boton: string; peligro?: boolean; error?: string; children: React.ReactNode };
 
-export function Formulario({ alEnviar, enviando, boton, error, children }: FormularioProps) {
+export function Formulario({ alEnviar, enviando, boton, peligro, error, children }: FormularioProps) {
   return (
     <form
       noValidate
@@ -27,7 +27,7 @@ export function Formulario({ alEnviar, enviando, boton, error, children }: Formu
       <Stack gap="md">
         {error && <Alert color="red" role="alert">{error}</Alert>}
         {children}
-        <Button type="submit" size="md" loading={enviando} mt="xs">{boton}</Button>
+        <Button type="submit" size="md" color={peligro ? "red" : undefined} loading={enviando} mt="xs">{boton}</Button>
       </Stack>
     </form>
   );

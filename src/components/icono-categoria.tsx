@@ -32,10 +32,26 @@ import {
   IconServer,
   IconShoppingBag,
   IconTrendingUp,
+  IconBabyCarriage,
+  IconBarbell,
+  IconBeer,
+  IconBike,
+  IconBook,
+  IconBuildingBank,
+  IconCoffee,
+  IconDroplet,
+  IconGift,
+  IconPaw,
+  IconReceipt,
+  IconSchool,
+  IconShield,
+  IconTool,
+  IconWifi,
   type Icon,
 } from "@tabler/icons-react";
+import type { ClaveIcono } from "@/lib/iconos";
 
-const ICONOS: Record<string, Icon> = {
+const ICONOS: Record<ClaveIcono | "ajeno" | "traspaso", Icon> = {
   nomina: IconBriefcase,
   intereses: IconPercentage,
   extra: IconSparkles,
@@ -64,12 +80,27 @@ const ICONOS: Record<string, Icon> = {
   juegos: IconDeviceGamepad2,
   pension: IconCoins,
   dividendos: IconTrendingUp,
+  cafe: IconCoffee,
+  bar: IconBeer,
+  libro: IconBook,
+  bici: IconBike,
+  herramientas: IconTool,
+  agua: IconDroplet,
+  internet: IconWifi,
+  gimnasio: IconBarbell,
+  mascota: IconPaw,
+  bebe: IconBabyCarriage,
+  estudios: IconSchool,
+  regalo: IconGift,
+  seguro: IconShield,
+  impuestos: IconReceipt,
+  banco: IconBuildingBank,
   ajeno: IconUsers,
   traspaso: IconArrowsExchange,
   otros: IconDots,
 };
 
 export function IconoCategoria({ icono, size = 20 }: { icono: string | null; size?: number }) {
-  const Icono = ICONOS[icono ?? "otros"] ?? IconDots;
+  const Icono = (ICONOS as Record<string, Icon>)[icono ?? "otros"] ?? IconDots;
   return <Icono size={size} stroke={1.6} color="var(--mantine-color-dimmed)" style={{ flexShrink: 0 }} aria-hidden />;
 }
